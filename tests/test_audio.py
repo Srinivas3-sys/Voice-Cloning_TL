@@ -1,0 +1,91 @@
+"""CPU-only unit tests for WAV loading and waveform plotting."""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+import soundfile as sf
+from voice_studio.audio import AudioClip, load_audio, main, plot_waveform
+
+
+def _write_sine(
+    path: Path,
+    *,
+    sr: int = 16000,
+    duration: float = 0.5,
+    channels: int = 1,
+    amp: float = 0.5,
+) -> Path:
+    t = np.linspace(0.0, duration, int(round(sr * duration)), endpoint=False, dtype=np.float32)
+    mono = (amp * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32)
+    data = mono if channels == 1 else np.column_stack([mono, 0.5 * mono])
+    sf.write(path, data, sr, subtype="PCM_16")
+    return path
+
+
+def test_load_audio_mono_and_duration(tmp_path: Path) -> None:
+    """Verify loading a mono WAV returns 1-D float32 samples with accurate metadata."""
+    wav = _write_sine(tmp_path / "mono.wav", sr=16000, duration=0.5, channels=1)
+    clip = load_audio(wav)
+
+    assert isinstance(clip, AudioClip)
+    assert clip.sample_rate == 16000
+    assert clip.channels == 1
+    assert clip.samples.ndim == 1
+    assert clip.samples.dtype == np.float32
+    assert math.isclose(clip.duration_sec, 0.5, abs_tol=1e-3)
+
+
+def test_load_audio_stereo_downmix_and_resample(tmp_path: Path) -> None:
+    """Verify stereo downmixing, mono=False retention, and target_sr resampling."""
+    wav = _write_sine(tmp_path / "stereo.wav", sr=16000, duration=0.5, channels=2)
+
+    downmixed = load_audio(wav, target_sr=22050, mono=True)
+    assert downmixed.channels == 2
+    assert downmixed.sample_rate == 22050
+    assert downmixed.samples.ndim == 1
+    assert math.isclose(downmixed.duration_sec, 0.5, abs_tol=1e-3)
+
+    stereo = load_audio(wav, target_sr=8000, mono=False)
+    assert stereo.channels == 2
+    assert stereo.sample_rate == 8000
+    assert stereo.samples.ndim == 2
+    assert stereo.samples.shape[1] == 2
+
+
+def test_load_audio_validation_errors(tmp_path: Path) -> None:
+    """Verify missing files, empty WAVs, and invalid target_sr raise clean errors."""
+    with pytest.raises(FileNotFoundError):
+        load_audio(tmp_path / "missing.wav")
+
+    empty_wav = tmp_path / "empty.wav"
+    sf.write(empty_wav, np.zeros((0, 1), dtype=np.float32), 16000)
+    with pytest.raises(ValueError, match="empty"):
+        load_audio(empty_wav)
+
+    valid_wav = _write_sine(tmp_path / "ok.wav")
+    for bad_sr in (0, -16000, True):
+        with pytest.raises(ValueError, match="target_sr"):
+            load_audio(valid_wav, target_sr=bad_sr)
+
+
+def test_plot_waveform_writes_png_and_cli_works(tmp_path: Path) -> None:
+    """Verify plot_waveform and the CLI save a valid PNG file."""
+    wav = _write_sine(tmp_path / "tone.wav", sr=22050, duration=0.4)
+    clip = load_audio(wav)
+
+    png_path = tmp_path / "nested" / "wave.png"
+    saved = plot_waveform(clip, png_path, title="Test Tone")
+    assert saved == png_path
+    assert saved.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+    cli_png = tmp_path / "cli_wave.png"
+    exit_code = main([str(wav), "--out", str(cli_png), "--sr", "16000"])
+    assert exit_code == 0
+    assert cli_png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+    with pytest.raises(ValueError, match="empty"):
+        plot_waveform(AudioClip(np.array([], dtype=np.float32), 16000, 0.0, 1), cli_png)
