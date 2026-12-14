@@ -85,7 +85,11 @@ def test_default_config_data_settings(default_config: dict[str, Any]) -> None:
 
     sample_rate = data["sample_rate"]
     assert isinstance(sample_rate, int) and not isinstance(sample_rate, bool)
-    assert sample_rate > 0
+    assert sample_rate == 22050
+
+    output_sample_rate = data["output_sample_rate"]
+    assert isinstance(output_sample_rate, int) and not isinstance(output_sample_rate, bool)
+    assert output_sample_rate == 24000
 
     min_dur = data["min_duration_sec"]
     max_dur = data["max_duration_sec"]

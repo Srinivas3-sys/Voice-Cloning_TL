@@ -11,7 +11,8 @@ paths:
 data:
   dataset: cmu_arctic
   default_speaker: slt
-  sample_rate: 24000
+  sample_rate: 22050
+  output_sample_rate: 24000
   mono: true
   min_duration_sec: 1.5
   max_duration_sec: 11.0
