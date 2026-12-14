@@ -32,7 +32,7 @@ def test_pyproject_dependencies_and_tts_pins() -> None:
 
 
 def test_gitignore_and_readme_safety_rules() -> None:
-    """Verify .gitignore protects artifacts/secrets and docs never set COQUI_TOS_AGREED."""
+    """Verify .gitignore protects artifacts/secrets and code/docs uphold CPML safety rules."""
     ignore_lines = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
     for required in ("/data/", "*.wav", "*.pth", ".env"):
         assert required in ignore_lines
@@ -42,7 +42,10 @@ def test_gitignore_and_readme_safety_rules() -> None:
     assert "CPML" in readme and "non-commercial" in readme.lower()
     assert "consent" in readme.lower()
 
-    for py_file in (REPO_ROOT / "voice_studio").rglob("*.py"):
-        text = py_file.read_text(encoding="utf-8")
-        assert "COQUI_TOS_AGREED=" not in text
-        assert 'environ["COQUI_TOS_AGREED"]' not in text
+    code_files = [
+        *REPO_ROOT.glob("*.py"),
+        *(REPO_ROOT / "voice_studio").rglob("*.py"),
+        *(REPO_ROOT / "notebooks").glob("*.ipynb"),
+    ]
+    for code_file in code_files:
+        assert "COQUI_TOS_AGREED" not in code_file.read_text(encoding="utf-8")
