@@ -1,0 +1,28 @@
+# Default configuration for Voice-Cloning_TL
+seed: 42
+
+paths:
+  data_dir: data
+  raw_dir: data/raw
+  processed_dir: data/processed
+  outputs_dir: outputs
+  checkpoints_dir: checkpoints
+
+data:
+  dataset: cmu_arctic
+  default_speaker: slt
+  sample_rate: 24000
+  mono: true
+  min_duration_sec: 1.5
+  max_duration_sec: 11.0
+  split:
+    train: 0.8
+    val: 0.1
+    test: 0.1
+  num_reference_clips: 3
+
+model:
+  name: tts_models/multilingual/multi-dataset/xtts_v2
+  language: en
+  device: auto
+  weights_license: CPML-1.0.0-non-commercial
