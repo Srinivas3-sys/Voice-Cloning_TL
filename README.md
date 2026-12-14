@@ -1,23 +1,30 @@
-# Voice-Cloning_TL
+# Voice Cloning & Speech Synthesis Studio
 
-## Goal
+A beginner-friendly 4-week **Voice Cloning & Speech Synthesis Studio** project built around audio digital signal processing (waveforms, FFTs, Mel-spectrograms), zero-shot voice cloning with XTTS v2 on Colab, and an interactive Gradio web studio with input noise cleaning and visual spectrogram comparison.
 
-Build a reproducible transfer-learning voice cloning pipeline around fine-tuning a pretrained multi-speaker TTS model (**XTTS v2** via `coqui-tts`) on a target speaker and comparing it against a zero-shot baseline. Everything below describes the **planned** scope and structure before implementation starts on my personal branch.
+## 4-Week Roadmap (Planned)
 
-## Planned Roadmap
+1. **Week 1 — Sound Waves, FFT & Spectrograms:** Load `.wav` audio with Python/`librosa`, plot waveforms, FFT magnitude spectra, and Mel-spectrograms (`analyze.py`), and compare two speakers side by side.
+2. **Week 2 — Zero-Shot Voice Cloning MVP:** Clone a voice from a clean 5–10 s mono reference clip using pretrained XTTS v2 (`clone.py` and a free Colab T4 notebook).
+3. **Week 3 — Interactive Studio UI & Comparison:** Wrap zero-shot cloning in Gradio (`app.py`) with `noisereduce` input cleaning and side-by-side original vs. generated Mel-spectrograms.
+4. **Week 4 — Ethics, Polish & Demo:** Gate generation behind an explicit consent checkbox, add basic provenance metadata/chime options, finalize tests and docs, and record a 2-minute demo video.
 
-1. **Foundation & Data:** Repository setup, configuration/seeding utilities, CMU ARCTIC download, audio preprocessing, and leakage-free speaker splits.
-2. **Zero-Shot Baseline:** Modular XTTS v2 wrapper, curated reference-clip selection, and baseline synthesis with run manifests.
-3. **Transfer Learning:** Configurable XTTS v2 fine-tuning with local dry-run checks, cloud GPU training support, and checkpoint export for inference.
-4. **Evaluation & CLI:** Speaker-embedding cosine similarity, ASR intelligibility (WER/CER), comparison reports, and a unified CLI.
-5. **Testing & Documentation:** Fast CPU-only edge-case tests on synthetic audio, linting/refactoring, and final usage docs.
+## Planned Layout
 
-## Planned Hardware Split
+- `analyze.py`, `clone.py`, `app.py` — simple entry-point scripts for Week 1 analysis, Week 2 CLI cloning, and Week 3–4 Gradio UI.
+- `voice_studio/` — small single-purpose modules (`audio.py`, `cloning.py`, `ui.py`).
+- `notebooks/`, `tests/` — Colab MVP notebook and fast CPU-only tests on synthetic audio.
 
-- **Local (6 GB GPU / CPU):** Data prep, zero-shot inference, evaluation, training dry-runs, and CPU unit tests.
-- **Cloud GPU (Colab / Kaggle 16 GB):** Full XTTS v2 fine-tuning runs, exporting checkpoints back for local inference.
+## Setup
+
+```bash
+pip install -e ".[dev]"
+# Optional: needed for zero-shot XTTS v2 synthesis (CPU/GPU)
+pip install -e ".[tts]"
+```
 
 ## Consent & Licensing
 
-- **Consent:** Use only open datasets ([CMU ARCTIC](http://festvox.org/cmu_arctic/), permissive CMU/FestVox license) or voices with explicit written consent; datasets, audio files, and checkpoints are never committed to Git.
-- **Weights:** `coqui-tts` code is MPL-2.0, while pretrained XTTS v2 weights use the **Coqui Public Model License (CPML 1.0.0)** (non-commercial / research use only).
+- **Voice Consent:** Clone only your own voice, voices with explicit written permission, or open research voices from [CMU ARCTIC](http://festvox.org/cmu_arctic/) (permissive CMU/FestVox license).
+- **Model Weights & Code:** `coqui-tts` code is MPL-2.0, while pretrained XTTS v2 weights are governed by the **Coqui Public Model License (CPML 1.0.0)** for **non-commercial / research use only**.
+- **Safety Hygiene:** `COQUI_TOS_AGREED` is never set in code or scripts (users accept Coqui's interactive prompt themselves), and datasets, audio recordings, and checkpoints are never committed to Git.
