@@ -66,6 +66,11 @@ def test_load_audio_validation_errors(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="empty"):
         load_audio(empty_wav)
 
+    nan_wav = tmp_path / "nan.wav"
+    sf.write(nan_wav, np.array([0.1, np.nan, 0.2], dtype=np.float32), 16000, subtype="FLOAT")
+    with pytest.raises(ValueError, match="non-finite"):
+        load_audio(nan_wav)
+
     valid_wav = _write_sine(tmp_path / "ok.wav")
     for bad_sr in (0, -16000, True):
         with pytest.raises(ValueError, match="target_sr"):
@@ -82,10 +87,21 @@ def test_plot_waveform_writes_png_and_cli_works(tmp_path: Path) -> None:
     assert saved == png_path
     assert saved.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
+    stereo_wav = _write_sine(tmp_path / "stereo_plot.wav", sr=16000, duration=0.2, channels=2)
+    stereo_png = plot_waveform(load_audio(stereo_wav, mono=False), tmp_path / "stereo.png")
+    assert stereo_png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
     cli_png = tmp_path / "cli_wave.png"
     exit_code = main([str(wav), "--out", str(cli_png), "--sr", "16000"])
     assert exit_code == 0
     assert cli_png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
-    with pytest.raises(ValueError, match="empty"):
-        plot_waveform(AudioClip(np.array([], dtype=np.float32), 16000, 0.0, 1), cli_png)
+    bad_clips = [
+        (AudioClip(np.array([], dtype=np.float32), 16000, 0.0, 1), "empty"),
+        (AudioClip(np.array(0.5, dtype=np.float32), 16000, 0.0, 1), "1-D or 2-D"),
+        (AudioClip(np.array([0.1, np.nan], dtype=np.float32), 16000, 0.1, 1), "non-finite"),
+        (AudioClip(np.array([0.1, 0.2], dtype=np.float32), 0, 0.1, 1), "sample_rate"),
+    ]
+    for bad_clip, pattern in bad_clips:
+        with pytest.raises(ValueError, match=pattern):
+            plot_waveform(bad_clip, cli_png)

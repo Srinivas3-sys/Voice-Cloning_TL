@@ -26,12 +26,10 @@ class AudioClip:
     channels: int
 
 
-def _validate_target_sr(target_sr: int | None) -> int | None:
-    if target_sr is None:
-        return None
-    if isinstance(target_sr, bool) or not isinstance(target_sr, int) or target_sr <= 0:
-        raise ValueError(f"target_sr must be a positive integer, got {target_sr!r}.")
-    return target_sr
+def _validate_sample_rate(value: int, name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(f"{name} must be a positive integer, got {value!r}.")
+    return value
 
 
 def load_audio(
@@ -44,7 +42,7 @@ def load_audio(
     audio_path = Path(path)
     if not audio_path.is_file():
         raise FileNotFoundError(f"Audio file not found: {audio_path}")
-    wanted_sr = _validate_target_sr(target_sr)
+    wanted_sr = _validate_sample_rate(target_sr, "target_sr") if target_sr is not None else None
 
     data, sr = sf.read(audio_path, dtype="float32", always_2d=True)
     if data.size == 0:
@@ -83,8 +81,9 @@ def plot_waveform(
     """Save a PNG time-domain waveform plot for clip using Matplotlib's headless API."""
     if clip.samples.size == 0:
         raise ValueError("Cannot plot an empty AudioClip.")
-    if isinstance(clip.sample_rate, bool) or clip.sample_rate <= 0:
-        raise ValueError(f"Invalid clip sample_rate: {clip.sample_rate!r}")
+    if clip.samples.ndim not in (1, 2):
+        raise ValueError(f"AudioClip samples must be 1-D or 2-D, got {clip.samples.ndim}-D.")
+    _validate_sample_rate(clip.sample_rate, "sample_rate")
 
     mono_samples = clip.samples.mean(axis=1) if clip.samples.ndim == 2 else clip.samples
     if not np.all(np.isfinite(mono_samples)):
