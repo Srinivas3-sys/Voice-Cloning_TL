@@ -18,10 +18,10 @@ dependencies = [
 [project.optional-dependencies]
 tts = [
     "coqui-tts>=0.28.0",
-    # coqui-tts==0.28.0 (latest on PyPI) omits `six` at runtime and its
-    # GPT2InferenceModel breaks on transformers>=5.22 (past_key_values -> cache rename).
+    # coqui-tts==0.28.0 omits six at runtime and its GPT2InferenceModel
+    # breaks on newer transformers (past_key_values -> cache); pinned to tested 5.18.x.
     "six>=1.16",
-    "transformers>=5.18.0,<5.22",
+    "transformers~=5.18.0",
     "torch>=2.2",
     "torchaudio>=2.2",
 ]
