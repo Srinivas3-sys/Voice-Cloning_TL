@@ -23,6 +23,14 @@ pip install -e ".[dev]"
 pip install -e ".[tts]"
 ```
 
+## Week 1 Milestone: Analyze a Clip
+
+```bash
+python analyze.py path/to/clip.wav --out outputs/ --n-mels 128 --n-fft 2048 --hop 512
+```
+
+Saves `<stem>_waveform.png`, `<stem>_spectrum.png`, and `<stem>_mel.png` (for example, `outputs/ref_slt_single_mel.png`) and prints duration, sample rate, channels, peak amplitude, and dominant frequency.
+
 ## Consent & Licensing
 
 - **Voice Consent:** Clone only your own voice, voices with explicit written permission, or open research voices from [CMU ARCTIC](http://festvox.org/cmu_arctic/) (permissive CMU/FestVox license).
