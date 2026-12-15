@@ -44,7 +44,10 @@ def load_audio(
         raise FileNotFoundError(f"Audio file not found: {audio_path}")
     wanted_sr = _validate_sample_rate(target_sr, "target_sr") if target_sr is not None else None
 
-    data, sr = sf.read(audio_path, dtype="float32", always_2d=True)
+    try:
+        data, sr = sf.read(audio_path, dtype="float32", always_2d=True)
+    except (sf.SoundFileError, RuntimeError) as exc:
+        raise ValueError(f"Not a readable audio file: {audio_path}") from exc
     if data.size == 0:
         raise ValueError(f"Audio file is empty: {audio_path}")
     if not np.all(np.isfinite(data)):

@@ -71,6 +71,12 @@ def test_load_audio_validation_errors(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="non-finite"):
         load_audio(nan_wav)
 
+    for bad_name, content in [("notes.txt", b"not audio"), ("bad.wav", b"RIFFgarbage")]:
+        bad_file = tmp_path / bad_name
+        bad_file.write_bytes(content)
+        with pytest.raises(ValueError, match="Not a readable audio file"):
+            load_audio(bad_file)
+
     valid_wav = _write_sine(tmp_path / "ok.wav")
     for bad_sr in (0, -16000, True):
         with pytest.raises(ValueError, match="target_sr"):
