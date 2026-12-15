@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import soundfile as sf
+from matplotlib.figure import Figure
 from voice_studio.audio import AudioClip, load_audio, main, plot_waveform
 
 
@@ -111,3 +112,27 @@ def test_plot_waveform_writes_png_and_cli_works(tmp_path: Path) -> None:
     for bad_clip, pattern in bad_clips:
         with pytest.raises(ValueError, match=pattern):
             plot_waveform(bad_clip, cli_png)
+
+
+def test_plot_waveform_silent_clip_finite_ylimits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify silent (all-zeros) clips plot cleanly with no NaN and finite y-limits."""
+    seen_axes = []
+    orig_add_subplot = Figure.add_subplot
+
+    def _spy(self: Figure, *args: object, **kwargs: object) -> object:
+        ax = orig_add_subplot(self, *args, **kwargs)
+        seen_axes.append(ax)
+        return ax
+
+    monkeypatch.setattr(Figure, "add_subplot", _spy)
+    silent = AudioClip(np.zeros(1600, dtype=np.float32), 16000, 0.1, 1)
+    out_png = plot_waveform(silent, tmp_path / "silent.png")
+
+    assert out_png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    assert len(seen_axes) == 1
+    ymin, ymax = seen_axes[0].get_ylim()
+    assert math.isfinite(ymin) and math.isfinite(ymax) and ymin < 0 < ymax
+    ydata = seen_axes[0].lines[0].get_ydata()
+    assert np.all(np.isfinite(ydata)) and np.all(ydata == 0.0)
