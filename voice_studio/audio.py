@@ -1,10 +1,8 @@
-"""Load WAV audio clips and plot time-domain waveforms."""
+"""Load WAV audio clips, plot waveforms, and compute FFT magnitude spectra."""
 
 from __future__ import annotations
 
-import argparse
 import math
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,7 +17,6 @@ __all__ = [
     "FFTSpectrum",
     "compute_fft_spectrum",
     "load_audio",
-    "main",
     "plot_fft_spectrum",
     "plot_waveform",
 ]
@@ -243,38 +240,3 @@ def plot_fft_spectrum(
     fig.tight_layout()
     fig.savefig(out, format="png")
     return out
-
-
-def main(argv: Sequence[str] | None = None) -> int:
-    """CLI entry point to inspect a WAV file and save waveform / FFT plots.
-
-    Args:
-        argv: Optional CLI argument list; uses sys.argv when None.
-
-    Returns:
-        Process exit code (0 on success).
-
-    Raises:
-        FileNotFoundError: If input_wav does not exist.
-        ValueError: If the audio file or CLI numeric options are invalid.
-    """
-    parser = argparse.ArgumentParser(description="Load a WAV file and save DSP plots.")
-    parser.add_argument("input_wav", type=Path, help="Path to the input .wav file.")
-    parser.add_argument("--out", type=Path, default=Path("waveform.png"), help="Output PNG path.")
-    parser.add_argument("--fft-out", type=Path, default=None, help="Optional FFT PNG path.")
-    parser.add_argument("--max-freq", type=float, default=None, help="Max FFT frequency (Hz).")
-    parser.add_argument("--sr", type=int, default=None, help="Optional target sample rate (Hz).")
-    parser.add_argument("--title", default="Audio Waveform", help="Plot title prefix.")
-    args = parser.parse_args(argv)
-
-    clip = load_audio(args.input_wav, target_sr=args.sr, mono=True)
-    saved = plot_waveform(clip, args.out, title=args.title)
-    if args.fft_out is not None:
-        fft_saved = plot_fft_spectrum(clip, args.fft_out, max_freq_hz=args.max_freq)
-        print(f"Saved FFT -> {fft_saved}")
-    print(f"Loaded {args.input_wav} ({clip.sample_rate} Hz, {clip.duration_sec:.2f}s) -> {saved}")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

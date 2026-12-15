@@ -7,12 +7,10 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-import soundfile as sf
 from voice_studio.audio import (
     AudioClip,
     FFTSpectrum,
     compute_fft_spectrum,
-    main,
     plot_fft_spectrum,
 )
 
@@ -81,8 +79,8 @@ def test_fft_edge_cases_and_validation() -> None:
             compute_fft_spectrum(bad)
 
 
-def test_plot_fft_spectrum_and_cli(tmp_path: Path) -> None:
-    """Verify plot_fft_spectrum and CLI --fft-out write valid PNGs and check max_freq_hz."""
+def test_plot_fft_spectrum_validation(tmp_path: Path) -> None:
+    """Verify plot_fft_spectrum writes valid PNGs and checks max_freq_hz."""
     clip = _sine_clip([(440.0, 0.5)], dur=0.5)
     spec = compute_fft_spectrum(clip)
 
@@ -94,18 +92,6 @@ def test_plot_fft_spectrum_and_cli(tmp_path: Path) -> None:
     for bad_freq in (0, -100.0, True, float("nan")):
         with pytest.raises(ValueError, match="max_freq_hz"):
             plot_fft_spectrum(spec, tmp_path / "bad.png", max_freq_hz=bad_freq)
-
-    wav_path = tmp_path / "mix.wav"
-    sf.write(wav_path, _sine_clip([(440.0, 0.5), (880.0, 0.3)]).samples, 16000, subtype="PCM_16")
-    wave_png, fft_png = tmp_path / "w.png", tmp_path / "f.png"
-    assert (
-        main(
-            [str(wav_path), "--out", str(wave_png), "--fft-out", str(fft_png), "--max-freq", "4000"]
-        )
-        == 0
-    )
-    assert wave_png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
-    assert fft_png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
 
 def test_fft_silent_clip_is_finite_and_zero() -> None:

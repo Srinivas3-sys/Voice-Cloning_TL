@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 from matplotlib.figure import Figure
-from voice_studio.audio import AudioClip, load_audio, main, plot_waveform
+from voice_studio.audio import AudioClip, load_audio, plot_waveform
 
 
 def _write_sine(
@@ -84,8 +84,8 @@ def test_load_audio_validation_errors(tmp_path: Path) -> None:
             load_audio(valid_wav, target_sr=bad_sr)
 
 
-def test_plot_waveform_writes_png_and_cli_works(tmp_path: Path) -> None:
-    """Verify plot_waveform and the CLI save a valid PNG file."""
+def test_plot_waveform_writes_png(tmp_path: Path) -> None:
+    """Verify plot_waveform saves a valid PNG and rejects invalid clips."""
     wav = _write_sine(tmp_path / "tone.wav", sr=22050, duration=0.4)
     clip = load_audio(wav)
 
@@ -98,11 +98,6 @@ def test_plot_waveform_writes_png_and_cli_works(tmp_path: Path) -> None:
     stereo_png = plot_waveform(load_audio(stereo_wav, mono=False), tmp_path / "stereo.png")
     assert stereo_png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
 
-    cli_png = tmp_path / "cli_wave.png"
-    exit_code = main([str(wav), "--out", str(cli_png), "--sr", "16000"])
-    assert exit_code == 0
-    assert cli_png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
-
     bad_clips = [
         (AudioClip(np.array([], dtype=np.float32), 16000, 0.0, 1), "empty"),
         (AudioClip(np.array(0.5, dtype=np.float32), 16000, 0.0, 1), "1-D or 2-D"),
@@ -111,7 +106,7 @@ def test_plot_waveform_writes_png_and_cli_works(tmp_path: Path) -> None:
     ]
     for bad_clip, pattern in bad_clips:
         with pytest.raises(ValueError, match=pattern):
-            plot_waveform(bad_clip, cli_png)
+            plot_waveform(bad_clip, png_path)
 
 
 def test_plot_waveform_silent_clip_finite_ylimits(
