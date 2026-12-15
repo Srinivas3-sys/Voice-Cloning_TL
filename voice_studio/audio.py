@@ -56,7 +56,20 @@ def load_audio(
     target_sr: int | None = None,
     mono: bool = True,
 ) -> AudioClip:
-    """Load an audio file into an AudioClip, optionally downmixing and resampling."""
+    """Load an audio file into an AudioClip, optionally downmixing and resampling.
+
+    Args:
+        path: Path to the input WAV/audio file.
+        target_sr: Optional target sample rate in Hz; preserves source rate when None.
+        mono: Average channels into a 1-D mono array when True.
+
+    Returns:
+        Loaded AudioClip with float32 samples, sample rate, duration, and channel count.
+
+    Raises:
+        FileNotFoundError: If path does not point to an existing file.
+        ValueError: If the file is unreadable, empty, non-finite, or target_sr is invalid.
+    """
     audio_path = Path(path)
     if not audio_path.is_file():
         raise FileNotFoundError(f"Audio file not found: {audio_path}")
@@ -112,7 +125,19 @@ def plot_waveform(
     *,
     title: str = "Audio Waveform",
 ) -> Path:
-    """Save a PNG time-domain waveform plot for clip using Matplotlib's headless API."""
+    """Save a PNG time-domain waveform plot for clip using Matplotlib's headless API.
+
+    Args:
+        clip: In-memory AudioClip to render.
+        output_path: Destination PNG file path.
+        title: Title prefix displayed above the plot.
+
+    Returns:
+        Path to the saved PNG file.
+
+    Raises:
+        ValueError: If clip is empty, non-finite, has unsupported rank, or invalid sample_rate.
+    """
     mono_samples = _mono_validated_samples(clip)
 
     time_axis = np.arange(mono_samples.shape[0], dtype=np.float64) / clip.sample_rate
@@ -135,7 +160,18 @@ def plot_waveform(
 
 
 def compute_fft_spectrum(clip: AudioClip, *, window: bool = True) -> FFTSpectrum:
-    """Compute the single-sided FFT magnitude spectrum of an AudioClip."""
+    """Compute the single-sided FFT magnitude spectrum of an AudioClip.
+
+    Args:
+        clip: In-memory AudioClip (stereo clips are averaged to mono before the FFT).
+        window: Apply a Hann window before the transform when sample count exceeds 2.
+
+    Returns:
+        FFTSpectrum containing frequency bins (Hz), normalized magnitudes, and sample rate.
+
+    Raises:
+        ValueError: If clip is empty, non-finite, has unsupported rank, or invalid sample_rate.
+    """
     signal = _mono_validated_samples(clip).astype(np.float64, copy=False)
     n = signal.shape[0]
     if window and n > 2:
@@ -160,7 +196,20 @@ def plot_fft_spectrum(
     title: str = "FFT Magnitude Spectrum",
     max_freq_hz: float | None = None,
 ) -> Path:
-    """Save a PNG plot of frequency (Hz) vs. FFT magnitude."""
+    """Save a PNG plot of frequency (Hz) vs. FFT magnitude.
+
+    Args:
+        source: AudioClip (converted via compute_fft_spectrum) or precomputed FFTSpectrum.
+        output_path: Destination PNG file path.
+        title: Title prefix displayed above the plot.
+        max_freq_hz: Optional upper frequency limit in Hz (clamped to Nyquist).
+
+    Returns:
+        Path to the saved PNG file.
+
+    Raises:
+        ValueError: If spectrum arrays/sample_rate are invalid or max_freq_hz is non-positive.
+    """
     spectrum = source if isinstance(source, FFTSpectrum) else compute_fft_spectrum(source)
     _validate_sample_rate(spectrum.sample_rate, "sample_rate")
     freqs, mags = spectrum.frequencies_hz, spectrum.magnitudes
@@ -197,7 +246,18 @@ def plot_fft_spectrum(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """CLI entry point to inspect a WAV file and save waveform / FFT plots."""
+    """CLI entry point to inspect a WAV file and save waveform / FFT plots.
+
+    Args:
+        argv: Optional CLI argument list; uses sys.argv when None.
+
+    Returns:
+        Process exit code (0 on success).
+
+    Raises:
+        FileNotFoundError: If input_wav does not exist.
+        ValueError: If the audio file or CLI numeric options are invalid.
+    """
     parser = argparse.ArgumentParser(description="Load a WAV file and save DSP plots.")
     parser.add_argument("input_wav", type=Path, help="Path to the input .wav file.")
     parser.add_argument("--out", type=Path, default=Path("waveform.png"), help="Output PNG path.")
