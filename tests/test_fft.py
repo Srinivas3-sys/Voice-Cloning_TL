@@ -106,3 +106,12 @@ def test_plot_fft_spectrum_and_cli(tmp_path: Path) -> None:
     )
     assert wave_png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
     assert fft_png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_fft_silent_clip_is_finite_and_zero() -> None:
+    """Verify an all-zeros silent clip yields finite, all-zero FFT magnitudes."""
+    silent = AudioClip(np.zeros(1600, dtype=np.float32), 16000, 0.1, 1)
+    spec = compute_fft_spectrum(silent)
+
+    assert np.all(np.isfinite(spec.magnitudes))
+    assert np.all(spec.magnitudes == 0.0)
