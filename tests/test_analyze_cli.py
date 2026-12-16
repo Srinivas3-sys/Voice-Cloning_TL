@@ -65,3 +65,15 @@ def test_analyze_cli_stereo_and_resample(
         assert (out_dir / f"stereo_clip_{suffix}.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
     stdout = capsys.readouterr().out
     assert "sample_rate=16000 Hz" in stdout and "channels=2" in stdout
+
+
+def test_analyze_cli_bad_numeric_flags(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Verify invalid --hop/--n-fft/--n-mels flags exit with code 1 and a clear message."""
+    wav = _write_wav(tmp_path / "tone.wav", sr=16000, channels=1)
+    out_dir = tmp_path / "bad_flags"
+
+    assert main([str(wav), "--out", str(out_dir), "--hop", "4096", "--n-fft", "512"]) == 1
+    assert "Error:" in capsys.readouterr().err
+
+    assert main([str(wav), "--out", str(out_dir), "--n-mels", "0"]) == 1
+    assert "Error:" in capsys.readouterr().err
