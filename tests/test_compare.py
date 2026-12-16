@@ -71,3 +71,22 @@ def test_compare_cli_writes_png_and_handles_missing_file(
 
     assert main([str(wav_a), str(wav_b), "--out", str(out_dir), "--n-mels", "0"]) == 1
     assert "Error:" in capsys.readouterr().err
+
+
+def test_compare_rejects_empty_label_and_non_positive_sr(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify empty labels and sr <= 0 raise ValueError and return CLI exit code 1."""
+    wav_a = _write_wav(tmp_path / "a.wav", 120.0, dur=0.2)
+    wav_b = _write_wav(tmp_path / "b.wav", 220.0, dur=0.2)
+    out_dir = tmp_path / "bad_args"
+
+    with pytest.raises(ValueError, match="label_a"):
+        compare_voices(wav_a, wav_b, label_a="")
+    with pytest.raises(ValueError, match="sr"):
+        compare_voices(wav_a, wav_b, sr=0)
+
+    assert main([str(wav_a), str(wav_b), "--out", str(out_dir), "--label-a", ""]) == 1
+    assert "Error:" in capsys.readouterr().err
+    assert main([str(wav_a), str(wav_b), "--out", str(out_dir), "--sr", "0"]) == 1
+    assert "Error:" in capsys.readouterr().err
