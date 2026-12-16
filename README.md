@@ -31,6 +31,14 @@ python analyze.py path/to/clip.wav --out outputs/ --n-mels 128 --n-fft 2048 --ho
 
 Saves `<stem>_waveform.png`, `<stem>_spectrum.png`, and `<stem>_mel.png` (for example, `outputs/ref_slt_single_mel.png`) and prints duration, sample rate, channels, peak amplitude, and dominant frequency.
 
+## Compare Two Voices
+
+```bash
+python compare.py voice_a.wav voice_b.wav --out outputs/ --label-a slt --label-b bdl
+```
+
+Saves a shared-scale 3x2 comparison grid (`waveform`, `Mel-spectrogram`, and `Mel + F0 pitch contour`) and prints a summary table of median F0, F0 range, duration, and voiced %.
+
 ## Consent & Licensing
 
 - **Voice Consent:** Clone only your own voice, voices with explicit written permission, or open research voices from [CMU ARCTIC](http://festvox.org/cmu_arctic/) (permissive CMU/FestVox license).
