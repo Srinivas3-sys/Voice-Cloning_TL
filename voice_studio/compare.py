@@ -234,7 +234,7 @@ def plot_voice_comparison(
     if vmin == vmax:
         vmin -= 1.0
 
-    fig = Figure(figsize=(12, 8.5), dpi=120)
+    fig = Figure(figsize=(12, 8.5), dpi=120, layout="constrained")
     FigureCanvasAgg(fig)
     axes = fig.subplots(3, 2, squeeze=False)
     cols = [
@@ -292,7 +292,6 @@ def plot_voice_comparison(
 
     if mel_mesh is not None:
         fig.colorbar(mel_mesh, ax=axes[1:, :].ravel().tolist(), format="%+2.0f dB")
-    fig.tight_layout()
 
     if out_path is not None:
         dest = Path(out_path)
