@@ -60,6 +60,16 @@ python clone.py --ref path/to/reference.wav --text-file prompt.txt --out outputs
 
 Requires `pip install -e ".[tts]"`, a clean non-silent reference clip (`5–10 s` recommended, `< 3 s` rejected), and accepting Coqui's non-commercial **CPML 1.0.0** terms inline via `COQUI_TOS_AGREED=1`.
 
+## Google Colab MVP (Week 2)
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Srinivas3-sys/Voice-Cloning_TL/blob/Srinivas3-sys/notebooks/colab_voice_cloning.ipynb)
+
+**Status:** Unverified until run on Colab T4.
+
+1. Switch Colab to **Runtime -> Change runtime type -> T4 GPU** and run the GPU check + install cells (restart the runtime if Colab prompts).
+2. Read the CPML 1.0.0 terms and type `I agree` when prompted to enable XTTS v2 weights for that session.
+3. Upload a clean 5–10 s mono `.wav`, enter your prompt, synthesize `outputs/clone.wav`, and compare reference vs. generated Mel-spectrograms side by side.
+
 ## Consent & Licensing
 
 - **Voice Consent:** Clone only your own voice, voices with explicit written permission, or open research voices from [CMU ARCTIC](http://festvox.org/cmu_arctic/) (permissive CMU/FestVox license).
