@@ -48,6 +48,16 @@ cloner = XTTSCloner()  # lazy: loads XTTS v2 on the first synthesize() call only
 audio, sr = cloner.synthesize("Hello from Voice Studio!", "path/to/reference.wav")
 ```
 
+Or use the CLI (automatically splits long text into sentence chunks joined by short 0.25 s pauses):
+
+```bash
+# Real XTTS v2 synthesis (accept CPML 1.0.0 inline)
+COQUI_TOS_AGREED=1 python clone.py --ref path/to/reference.wav --text "First sentence. Second sentence." --out outputs/clone.wav
+
+# Or read text from a file / run a fast CPU smoke test with --fake
+python clone.py --ref path/to/reference.wav --text-file prompt.txt --out outputs/smoke.wav --fake
+```
+
 Requires `pip install -e ".[tts]"`, a clean non-silent reference clip (`5–10 s` recommended, `< 3 s` rejected), and accepting Coqui's non-commercial **CPML 1.0.0** terms inline via `COQUI_TOS_AGREED=1`.
 
 ## Consent & Licensing
