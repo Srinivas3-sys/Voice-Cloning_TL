@@ -96,32 +96,39 @@ def test_colab_notebook_cell_order_and_cpml_interactive_guard() -> None:
     assert "REPO_URL" in sources[2] and 'pip install -q -e ".[tts]"' in sources[2]
     assert "Restart session" in sources[2]
 
-    # 4. License cell: COQUI_TOS_AGREED assigned ONLY inside an If gated by input() + "I agree"
-    for idx, src in enumerate(sources):
-        if nb["cells"][idx]["cell_type"] != "code":
-            continue
-        tree = ast.parse(_strip_magics(src))
-        if idx != 3:
-            assert not _contains_cpml_target(tree), f"Cell {idx} must not set COQUI_TOS_AGREED"
-            continue
-
-        top_assigns = [
-            stmt
-            for stmt in tree.body
-            if isinstance(stmt, (ast.Assign, ast.AugAssign, ast.AnnAssign))
-            and _contains_cpml_target(stmt)
-        ]
-        assert not top_assigns, "COQUI_TOS_AGREED must not be assigned unconditionally"
-        if_nodes = [stmt for stmt in tree.body if isinstance(stmt, ast.If)]
-        assert len(if_nodes) >= 1
-        assert any(
-            _contains_cpml_target(node)
-            and any(
-                isinstance(c, ast.Constant) and c.value == "I agree" for c in ast.walk(node.test)
-            )
-            for node in if_nodes
-        )
-        assert "input(" in src
+    # 4. License cell & repo-wide notebook CPML guard: COQUI_TOS_AGREED assigned ONLY
+    # inside an If body gated by input() + "I agree" (never top-level or in orelse).
+    for nb_path in sorted((NOTEBOOK_PATH.parent).glob("*.ipynb")):
+        nb_data = json.loads(nb_path.read_text(encoding="utf-8"))
+        for idx, cell in enumerate(nb_data["cells"]):
+            if cell["cell_type"] != "code":
+                continue
+            src = "".join(cell["source"])
+            tree = ast.parse(_strip_magics(src))
+            if nb_path == NOTEBOOK_PATH and idx == 3:
+                top_assigns = [
+                    stmt
+                    for stmt in tree.body
+                    if isinstance(stmt, (ast.Assign, ast.AugAssign, ast.AnnAssign))
+                    and _contains_cpml_target(stmt)
+                ]
+                assert not top_assigns, "COQUI_TOS_AGREED must not be assigned unconditionally"
+                if_nodes = [stmt for stmt in tree.body if isinstance(stmt, ast.If)]
+                assert len(if_nodes) >= 1
+                assert any(
+                    any(_contains_cpml_target(stmt) for stmt in node.body)
+                    and not any(_contains_cpml_target(stmt) for stmt in node.orelse)
+                    and any(
+                        isinstance(c, ast.Constant) and c.value == "I agree"
+                        for c in ast.walk(node.test)
+                    )
+                    for node in if_nodes
+                )
+                assert "input(" in src
+            else:
+                assert not _contains_cpml_target(tree), (
+                    f"{nb_path.name} cell {idx} must not reference COQUI_TOS_AGREED"
+                )
 
     # 5. Upload + Mel-spectrogram preview
     assert "google.colab" in sources[4] and "files.upload()" in sources[4]
