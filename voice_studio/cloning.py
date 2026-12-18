@@ -13,7 +13,7 @@ import librosa
 import numpy as np
 import soundfile as sf
 
-from voice_studio.audio import AudioClip, load_audio
+from voice_studio.audio import AudioClip, _validate_sample_rate, load_audio
 
 DEFAULT_MODEL_NAME = "tts_models/multilingual/multi-dataset/xtts_v2"
 OUTPUT_SAMPLE_RATE = 24000
@@ -51,6 +51,55 @@ class CloningBackend(Protocol):
         """Generate speech audio conditioned on ``ref_wav`` and return ``(samples, sr)``."""
 
 
+def _to_mono_float32(raw_audio: Any) -> np.ndarray:
+    """Convert a list, numpy array, or tensor-like audio output to finite 1-D float32 mono.
+
+    Args:
+        raw_audio: Audio samples returned by a TTS backend (list, ndarray, or tensor-like).
+
+    Returns:
+        1-D ``float32`` mono numpy array.
+
+    Raises:
+        ValueError: If dimensionality exceeds 2-D or samples contain NaN/Inf.
+    """
+    value = raw_audio
+    if hasattr(value, "detach"):
+        value = value.detach()
+    if hasattr(value, "cpu"):
+        value = value.cpu()
+    if hasattr(value, "numpy"):
+        value = value.numpy()
+
+    arr = np.asarray(value, dtype=np.float32)
+    if arr.ndim == 0:
+        arr = arr.reshape(1)
+    elif arr.ndim == 2:
+        axis = 0 if arr.shape[0] <= 2 and arr.shape[1] > 2 else 1
+        arr = arr.mean(axis=axis, dtype=np.float32)
+    elif arr.ndim > 2:
+        raise ValueError(f"Backend returned {arr.ndim}-D audio; expected 1-D or 2-D.")
+
+    if arr.size > 0 and not np.all(np.isfinite(arr)):
+        raise ValueError("Synthesized audio contains non-finite samples.")
+    return np.ascontiguousarray(arr, dtype=np.float32)
+
+
+def _normalize_output_audio(raw_audio: Any, raw_sr: int) -> tuple[np.ndarray, int]:
+    """Normalize backend audio to mono float32 at ``OUTPUT_SAMPLE_RATE`` with peak guard."""
+    sr = _validate_sample_rate(raw_sr, "raw_sr")
+    audio = _to_mono_float32(raw_audio)
+    if sr != OUTPUT_SAMPLE_RATE and audio.size > 0:
+        audio = np.asarray(
+            librosa.resample(audio, orig_sr=sr, target_sr=OUTPUT_SAMPLE_RATE),
+            dtype=np.float32,
+        )
+    peak = float(np.max(np.abs(audio))) if audio.size else 0.0
+    if peak > PEAK_LIMIT:
+        audio = audio * np.float32(PEAK_LIMIT / peak)
+    return np.ascontiguousarray(audio, dtype=np.float32), OUTPUT_SAMPLE_RATE
+
+
 class _CoquiXTTSBackend:
     """Adapter wrapping Coqui ``TTS`` into the :class:`CloningBackend` protocol."""
 
@@ -59,7 +108,7 @@ class _CoquiXTTSBackend:
 
     def synthesize(self, *, text: str, ref_wav: Path, language: str) -> tuple[np.ndarray, int]:
         wav = self._tts.tts(text=text, speaker_wav=str(ref_wav), language=language)
-        return np.asarray(wav, dtype=np.float32), OUTPUT_SAMPLE_RATE
+        return _to_mono_float32(wav), OUTPUT_SAMPLE_RATE
 
 
 def _load_xtts_backend(model_name: str, device: str) -> CloningBackend:
@@ -206,13 +255,4 @@ class XTTSCloner:
             sf.write(prepared_ref, clip.samples, clip.sample_rate, subtype="PCM_16")
             raw_audio, raw_sr = backend.synthesize(text=prompt, ref_wav=prepared_ref, language=lang)
 
-        audio = np.asarray(raw_audio, dtype=np.float32).reshape(-1)
-        if raw_sr != OUTPUT_SAMPLE_RATE and audio.size > 0:
-            audio = np.asarray(
-                librosa.resample(audio, orig_sr=raw_sr, target_sr=OUTPUT_SAMPLE_RATE),
-                dtype=np.float32,
-            )
-        peak = float(np.max(np.abs(audio))) if audio.size else 0.0
-        if peak > PEAK_LIMIT:
-            audio = audio * np.float32(PEAK_LIMIT / peak)
-        return audio, OUTPUT_SAMPLE_RATE
+        return _normalize_output_audio(raw_audio, raw_sr)
