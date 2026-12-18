@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import tempfile
 import warnings
@@ -14,6 +15,7 @@ import numpy as np
 import soundfile as sf
 
 from voice_studio.audio import AudioClip, _validate_sample_rate, load_audio
+from voice_studio.text import DEFAULT_MAX_CHARS, split_sentences
 
 DEFAULT_MODEL_NAME = "tts_models/multilingual/multi-dataset/xtts_v2"
 OUTPUT_SAMPLE_RATE = 24000
@@ -26,6 +28,7 @@ CLIP_THRESHOLD = 0.999
 MAX_CLIP_RATIO = 0.01
 PEAK_LIMIT = 0.98
 MAX_TEXT_CHARS = 250
+DEFAULT_PAUSE_SEC = 0.25
 CPML_ENV_VAR = "COQUI_TOS_AGREED"
 CPML_NOTICE = (
     "Notice: XTTS v2 pretrained weights use the non-commercial Coqui Public Model License "
@@ -35,6 +38,7 @@ CPML_NOTICE = (
 __all__ = [
     "CPML_NOTICE",
     "DEFAULT_MODEL_NAME",
+    "DEFAULT_PAUSE_SEC",
     "MAX_TEXT_CHARS",
     "MIN_REF_DURATION_SEC",
     "OUTPUT_SAMPLE_RATE",
@@ -189,9 +193,12 @@ class XTTSCloner:
         model_name: Coqui TTS model identifier.
         device: Execution device (``"auto"``, ``"cpu"``, or ``"cuda"``).
         backend: Optional :class:`CloningBackend` instance or zero-arg factory for testing.
+        require_license: Enforce ``COQUI_TOS_AGREED`` check (always required for real XTTS).
+        show_notice: Print :data:`CPML_NOTICE` once on first synthesis call.
 
     Raises:
-        ValueError: If ``model_name`` is empty or ``device`` is unsupported.
+        ValueError: If ``model_name`` is empty, ``device`` is unsupported, or
+            ``require_license=False`` is requested without a test ``backend``.
     """
 
     def __init__(
@@ -200,13 +207,19 @@ class XTTSCloner:
         model_name: str = DEFAULT_MODEL_NAME,
         device: str = "auto",
         backend: CloningBackend | Callable[[], CloningBackend] | None = None,
+        require_license: bool = True,
+        show_notice: bool = True,
     ) -> None:
         self.model_name = _require_non_empty_str(model_name, "model_name")
         if device not in {"auto", "cpu", "cuda"}:
             raise ValueError(f"device must be 'auto', 'cpu', or 'cuda', got {device!r}.")
+        if backend is None and not require_license:
+            raise ValueError("require_license cannot be False when using the real XTTS backend.")
         self.device = device
         self._backend_spec = backend
         self._backend: CloningBackend | None = None
+        self._require_license = require_license
+        self._show_notice = show_notice
         self._notice_printed = False
 
     def _get_backend(self) -> CloningBackend:
@@ -218,6 +231,43 @@ class XTTSCloner:
             else:
                 self._backend = self._backend_spec
         return self._backend
+
+    def _check_license_and_prepare(
+        self,
+        ref_wav: str | Path,
+        language: str,
+    ) -> tuple[str, AudioClip]:
+        lang = _require_non_empty_str(language, "language")
+        if self._require_license and os.environ.get(CPML_ENV_VAR) != "1":
+            raise RuntimeError(
+                "Coqui CPML 1.0.0 non-commercial license has not been accepted. "
+                "Read https://tts-hub.github.io/cpml and set environment variable "
+                "COQUI_TOS_AGREED to '1' inline before running."
+            )
+        clip = validate_reference_audio(ref_wav)
+        if self._show_notice and not self._notice_printed:
+            print(CPML_NOTICE)
+            self._notice_printed = True
+        return lang, clip
+
+    def _synthesize_chunks(
+        self,
+        chunks: list[str],
+        clip: AudioClip,
+        language: str,
+    ) -> list[np.ndarray]:
+        backend = self._get_backend()
+        rendered: list[np.ndarray] = []
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            prepared_ref = Path(tmp_dir) / "reference.wav"
+            sf.write(prepared_ref, clip.samples, clip.sample_rate, subtype="PCM_16")
+            for chunk in chunks:
+                raw_audio, raw_sr = backend.synthesize(
+                    text=chunk, ref_wav=prepared_ref, language=language
+                )
+                audio, _ = _normalize_output_audio(raw_audio, raw_sr)
+                rendered.append(audio)
+        return rendered
 
     def synthesize(
         self,
@@ -241,7 +291,6 @@ class XTTSCloner:
             RuntimeError: If ``COQUI_TOS_AGREED`` is not set to ``'1'`` by the user.
         """
         prompt = _require_non_empty_str(text, "text")
-        lang = _require_non_empty_str(language, "language")
         if len(prompt) > MAX_TEXT_CHARS:
             warnings.warn(
                 f"Input text is {len(prompt)} characters (>{MAX_TEXT_CHARS}); "
@@ -249,22 +298,56 @@ class XTTSCloner:
                 UserWarning,
                 stacklevel=2,
             )
-        if os.environ.get(CPML_ENV_VAR) != "1":
-            raise RuntimeError(
-                "Coqui CPML 1.0.0 non-commercial license has not been accepted. "
-                "Read https://tts-hub.github.io/cpml and set environment variable "
-                "COQUI_TOS_AGREED to '1' inline before running."
-            )
+        lang, clip = self._check_license_and_prepare(ref_wav, language)
+        [audio] = self._synthesize_chunks([prompt], clip, lang)
+        return audio, OUTPUT_SAMPLE_RATE
 
-        clip = validate_reference_audio(ref_wav)
-        if not self._notice_printed:
-            print(CPML_NOTICE)
-            self._notice_printed = True
+    def synthesize_long(
+        self,
+        text: str,
+        ref_wav: str | Path,
+        language: str = "en",
+        *,
+        max_chars: int = DEFAULT_MAX_CHARS,
+        pause_sec: float = DEFAULT_PAUSE_SEC,
+    ) -> tuple[np.ndarray, int]:
+        """Split long text into sentence chunks, synthesize each, and join with pauses.
 
-        backend = self._get_backend()
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            prepared_ref = Path(tmp_dir) / "reference.wav"
-            sf.write(prepared_ref, clip.samples, clip.sample_rate, subtype="PCM_16")
-            raw_audio, raw_sr = backend.synthesize(text=prompt, ref_wav=prepared_ref, language=lang)
+        Args:
+            text: Non-empty text prompt (may span multiple sentences).
+            ref_wav: Path to a mono-able, non-silent, unclipped reference clip (>= 3 s).
+            language: Language code passed to XTTS v2 (for example ``"en"``).
+            max_chars: Maximum character length per sentence chunk passed to XTTS.
+            pause_sec: Silence duration in seconds inserted between synthesized chunks.
 
-        return _normalize_output_audio(raw_audio, raw_sr)
+        Returns:
+            Tuple of ``(samples, 24000)`` where ``samples`` is a 1-D ``float32`` array.
+
+        Raises:
+            FileNotFoundError: If ``ref_wav`` does not exist.
+            ValueError: If ``text``, ``language``, ``max_chars``, ``pause_sec``, or
+                ``ref_wav`` fails validation.
+            RuntimeError: If ``COQUI_TOS_AGREED`` is not set to ``'1'`` by the user.
+        """
+        if (
+            isinstance(pause_sec, bool)
+            or not isinstance(pause_sec, (int, float))
+            or not math.isfinite(pause_sec)
+            or pause_sec < 0.0
+        ):
+            raise ValueError(f"pause_sec must be a finite number >= 0, got {pause_sec!r}.")
+        chunks = split_sentences(text, max_chars=max_chars)
+        if not chunks:
+            raise ValueError("text must be a non-empty string.")
+        lang, clip = self._check_license_and_prepare(ref_wav, language)
+        segments = self._synthesize_chunks(chunks, clip, lang)
+        if len(segments) == 1 or pause_sec == 0.0:
+            return np.concatenate(segments), OUTPUT_SAMPLE_RATE
+
+        pause = np.zeros(int(round(pause_sec * OUTPUT_SAMPLE_RATE)), dtype=np.float32)
+        parts: list[np.ndarray] = []
+        for idx, segment in enumerate(segments):
+            if idx > 0:
+                parts.append(pause)
+            parts.append(segment)
+        return np.concatenate(parts), OUTPUT_SAMPLE_RATE
