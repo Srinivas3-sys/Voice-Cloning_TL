@@ -42,10 +42,10 @@ def test_gitignore_and_readme_safety_rules() -> None:
     assert "CPML" in readme and "non-commercial" in readme.lower()
     assert "consent" in readme.lower()
 
+    # Interactive Colab notebook CPML gating is validated via AST in tests/test_notebook.py.
     code_files = [
         *REPO_ROOT.glob("*.py"),
         *(REPO_ROOT / "voice_studio").rglob("*.py"),
-        *(REPO_ROOT / "notebooks").glob("*.ipynb"),
     ]
     for code_file in code_files:
         text = code_file.read_text(encoding="utf-8")
