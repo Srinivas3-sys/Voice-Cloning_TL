@@ -11,7 +11,12 @@ import numpy as np
 import pytest
 import soundfile as sf
 import voice_studio.cloning as cloning_mod
-from voice_studio.cloning import CPML_NOTICE, OUTPUT_SAMPLE_RATE, XTTSCloner
+from voice_studio.cloning import (
+    CPML_NOTICE,
+    MAX_TEXT_CHARS,
+    OUTPUT_SAMPLE_RATE,
+    XTTSCloner,
+)
 
 
 def _write_wav(
@@ -133,3 +138,109 @@ def test_cloner_reference_validation_errors_and_warnings(
         audio_long, sr_long = cloner.synthesize("Long reference ok.", warn_long)
     assert any("5-10s" in str(w.message) for w in caught)
     assert sr_long == 24000 and audio_long.dtype == np.float32
+
+
+def test_cloner_passes_temp_mono_resampled_ref_and_cleans_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify resampled/downmixed ref is passed via a cleaned temp WAV, never raw stereo path."""
+    monkeypatch.setenv("COQUI_TOS_AGREED", "1")
+    sr = 16000
+    t = np.linspace(0.0, 6.0, sr * 6, endpoint=False, dtype=np.float32)
+    ch0 = (0.4 * np.sin(2.0 * math.pi * 220.0 * t)).astype(np.float32)
+    stereo = np.column_stack([ch0, np.zeros_like(ch0)])
+    orig_ref = tmp_path / "stereo_16k.wav"
+    sf.write(orig_ref, stereo, sr, subtype="PCM_16")
+
+    seen: dict[str, object] = {}
+
+    class _InspectBackend:
+        def synthesize(self, *, text: str, ref_wav: Path, language: str) -> tuple[np.ndarray, int]:
+            seen["path"] = ref_wav
+            seen["exists_during_call"] = ref_wav.is_file()
+            data, got_sr = sf.read(ref_wav, dtype="float32")
+            seen["sr"] = got_sr
+            seen["ndim"] = data.ndim
+            seen["rms"] = float(np.sqrt(np.mean(np.square(data))))
+            return np.zeros(2400, dtype=np.float32), 24000
+
+    cloner = XTTSCloner(backend=_InspectBackend())
+    cloner.synthesize("Hello.", orig_ref)
+
+    temp_path = seen["path"]
+    assert isinstance(temp_path, Path) and temp_path != orig_ref
+    assert seen["exists_during_call"] is True
+    assert not temp_path.exists()
+    assert seen["sr"] == 22050 and seen["ndim"] == 1
+    expected_rms = float(np.sqrt(np.mean(np.square(0.5 * ch0))))
+    assert math.isclose(float(seen["rms"]), expected_rms, rel_tol=0.05)
+
+
+def test_cloner_rejects_non_finite_ref_and_warns_on_long_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify NaN/Inf reference clips raise ValueError and >250 char text emits UserWarning."""
+    monkeypatch.setenv("COQUI_TOS_AGREED", "1")
+    nan_ref = tmp_path / "nan.wav"
+    bad = np.full(16000 * 6, 0.2, dtype=np.float32)
+    bad[100] = np.nan
+    sf.write(nan_ref, bad, 16000, subtype="FLOAT")
+
+    guarded = XTTSCloner(backend=lambda: pytest.fail("backend must not load on NaN ref"))
+    with pytest.raises(ValueError, match="non-finite"):
+        guarded.synthesize("Hello.", nan_ref)
+
+    valid_ref = _write_wav(tmp_path / "valid.wav", dur=6.0)
+    cloner = XTTSCloner(backend=_FakeBackend())
+    long_text = "a " * (MAX_TEXT_CHARS // 2 + 5)
+    with pytest.warns(UserWarning, match=str(MAX_TEXT_CHARS)):
+        audio, sr = cloner.synthesize(long_text, valid_ref)
+    assert sr == 24000 and audio.dtype == np.float32
+
+
+def test_cloner_normalizes_list_tensor_and_stereo_backend_outputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify list, tensor-like, and 2-D stereo backend outputs normalize to 1-D float32 mono."""
+    monkeypatch.setenv("COQUI_TOS_AGREED", "1")
+    ref = _write_wav(tmp_path / "ref.wav", dur=6.0)
+    n_samples = 1200
+
+    class _FakeTensor:
+        def __init__(self, arr: np.ndarray) -> None:
+            self._arr = arr
+
+        def detach(self) -> _FakeTensor:
+            return self
+
+        def cpu(self) -> _FakeTensor:
+            return self
+
+        def numpy(self) -> np.ndarray:
+            return self._arr
+
+    class _MultiTypeBackend:
+        def __init__(self, payload: object) -> None:
+            self._payload = payload
+
+        def synthesize(self, *, text: str, ref_wav: Path, language: str) -> tuple[object, int]:
+            return self._payload, 24000
+
+    list_out, sr_list = XTTSCloner(backend=_MultiTypeBackend([0.25] * n_samples)).synthesize(
+        "List.", ref
+    )
+    assert sr_list == 24000 and list_out.shape == (n_samples,) and list_out.dtype == np.float32
+
+    tensor_arr = np.full(n_samples, 0.3, dtype=np.float64)
+    tensor_out, sr_tensor = XTTSCloner(
+        backend=_MultiTypeBackend(_FakeTensor(tensor_arr))
+    ).synthesize("Tensor.", ref)
+    assert sr_tensor == 24000 and tensor_out.shape == (n_samples,)
+    assert tensor_out.dtype == np.float32
+
+    stereo_out = np.column_stack([np.full(n_samples, 0.4), np.full(n_samples, 0.2)])
+    downmixed, sr_stereo = XTTSCloner(backend=_MultiTypeBackend(stereo_out)).synthesize(
+        "Stereo.", ref
+    )
+    assert sr_stereo == 24000 and downmixed.shape == (n_samples,)
+    assert np.allclose(downmixed, 0.3, atol=1e-5)
