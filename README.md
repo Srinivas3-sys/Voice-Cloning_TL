@@ -62,7 +62,8 @@ Requires `pip install -e ".[tts]"`, a clean non-silent reference clip (`5–10 s
 
 ## Google Colab MVP (Week 2)
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Srinivas3-sys/Voice-Cloning_TL/blob/Srinivas3-sys/notebooks/colab_voice_cloning.ipynb)
+<!-- TEMP: switch to Srinivas3-sys after merge -->
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Srinivas3-sys/Voice-Cloning_TL/blob/Srinivas3-sys-colab-mvp/notebooks/colab_voice_cloning.ipynb)
 
 **Status:** Unverified until run on Colab T4.
 
