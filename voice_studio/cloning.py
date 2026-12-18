@@ -25,6 +25,7 @@ MIN_REF_RMS = 0.01
 CLIP_THRESHOLD = 0.999
 MAX_CLIP_RATIO = 0.01
 PEAK_LIMIT = 0.98
+MAX_TEXT_CHARS = 250
 CPML_ENV_VAR = "COQUI_TOS_AGREED"
 CPML_NOTICE = (
     "Notice: XTTS v2 pretrained weights use the non-commercial Coqui Public Model License "
@@ -34,6 +35,7 @@ CPML_NOTICE = (
 __all__ = [
     "CPML_NOTICE",
     "DEFAULT_MODEL_NAME",
+    "MAX_TEXT_CHARS",
     "MIN_REF_DURATION_SEC",
     "OUTPUT_SAMPLE_RATE",
     "RECOMMENDED_MAX_SEC",
@@ -126,10 +128,11 @@ def validate_reference_audio(
     *,
     target_sr: int = REFERENCE_SAMPLE_RATE,
 ) -> AudioClip:
-    """Load and validate a reference clip for zero-shot voice cloning.
+    """Load, downmix explicitly to mono, and validate a reference clip for zero-shot cloning.
 
-    Thresholds:
-        - Hard error if duration < ``3.0 s`` (``MIN_REF_DURATION_SEC``).
+    Multi-channel inputs are explicitly averaged across channels into 1-D mono float32
+    before resampling to ``target_sr``. Thresholds:
+        - Hard error if samples are non-finite (NaN/Inf) or duration < ``3.0 s``.
         - ``UserWarning`` if duration is outside ``5.0–10.0 s``.
         - Hard error if RMS < ``0.01`` (silent) or > ``1%`` samples exceed ``0.999`` (clipped).
 
@@ -142,9 +145,11 @@ def validate_reference_audio(
 
     Raises:
         FileNotFoundError: If ``ref_wav`` does not exist.
-        ValueError: If the clip is under 3 s, silent, heavily clipped, or unreadable.
+        ValueError: If the clip is under 3 s, non-finite, silent, clipped, or unreadable.
     """
     clip = load_audio(ref_wav, target_sr=target_sr, mono=True)
+    if clip.samples.ndim != 1 or not np.all(np.isfinite(clip.samples)):
+        raise ValueError(f"Reference clip must be finite 1-D mono audio: {ref_wav}")
     if clip.duration_sec < MIN_REF_DURATION_SEC:
         raise ValueError(
             f"Reference clip is too short ({clip.duration_sec:.2f}s < {MIN_REF_DURATION_SEC}s): "
@@ -237,6 +242,13 @@ class XTTSCloner:
         """
         prompt = _require_non_empty_str(text, "text")
         lang = _require_non_empty_str(language, "language")
+        if len(prompt) > MAX_TEXT_CHARS:
+            warnings.warn(
+                f"Input text is {len(prompt)} characters (>{MAX_TEXT_CHARS}); "
+                "XTTS v2 works best on shorter prompts. Split long text into sentences.",
+                UserWarning,
+                stacklevel=2,
+            )
         if os.environ.get(CPML_ENV_VAR) != "1":
             raise RuntimeError(
                 "Coqui CPML 1.0.0 non-commercial license has not been accepted. "
