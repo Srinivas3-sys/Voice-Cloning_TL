@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import os
 import tempfile
+import time
 import warnings
 from collections.abc import Callable
 from pathlib import Path
@@ -255,17 +256,24 @@ class XTTSCloner:
         chunks: list[str],
         clip: AudioClip,
         language: str,
+        *,
+        on_chunk: Callable[[int, int, str, float], None] | None = None,
     ) -> list[np.ndarray]:
         backend = self._get_backend()
         rendered: list[np.ndarray] = []
+        total = len(chunks)
         with tempfile.TemporaryDirectory() as tmp_dir:
             prepared_ref = Path(tmp_dir) / "reference.wav"
             sf.write(prepared_ref, clip.samples, clip.sample_rate, subtype="PCM_16")
-            for chunk in chunks:
+            for idx, chunk in enumerate(chunks, start=1):
+                t0 = time.perf_counter()
                 raw_audio, raw_sr = backend.synthesize(
                     text=chunk, ref_wav=prepared_ref, language=language
                 )
                 audio, _ = _normalize_output_audio(raw_audio, raw_sr)
+                elapsed = time.perf_counter() - t0
+                if on_chunk is not None:
+                    on_chunk(idx, total, chunk, elapsed)
                 rendered.append(audio)
         return rendered
 
@@ -310,6 +318,7 @@ class XTTSCloner:
         *,
         max_chars: int = DEFAULT_MAX_CHARS,
         pause_sec: float = DEFAULT_PAUSE_SEC,
+        on_chunk: Callable[[int, int, str, float], None] | None = None,
     ) -> tuple[np.ndarray, int]:
         """Split long text into sentence chunks, synthesize each, and join with pauses.
 
@@ -319,6 +328,8 @@ class XTTSCloner:
             language: Language code passed to XTTS v2 (for example ``"en"``).
             max_chars: Maximum character length per sentence chunk passed to XTTS.
             pause_sec: Silence duration in seconds inserted between synthesized chunks.
+            on_chunk: Optional callback invoked after each chunk as
+                ``on_chunk(index_1_based, total_chunks, chunk_text, elapsed_sec)``.
 
         Returns:
             Tuple of ``(samples, 24000)`` where ``samples`` is a 1-D ``float32`` array.
@@ -340,7 +351,7 @@ class XTTSCloner:
         if not chunks:
             raise ValueError("text must be a non-empty string.")
         lang, clip = self._check_license_and_prepare(ref_wav, language)
-        segments = self._synthesize_chunks(chunks, clip, lang)
+        segments = self._synthesize_chunks(chunks, clip, lang, on_chunk=on_chunk)
         if len(segments) == 1 or pause_sec == 0.0:
             return np.concatenate(segments), OUTPUT_SAMPLE_RATE
 

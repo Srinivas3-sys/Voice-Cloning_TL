@@ -43,11 +43,24 @@ def test_synthesize_long_joins_chunks_with_silence_pauses(
     cloner = XTTSCloner(backend=backend, show_notice=False)
 
     prompt = "First short sentence. Second short sentence. Third short sentence."
-    audio, sr = cloner.synthesize_long(prompt, ref, max_chars=25, pause_sec=DEFAULT_PAUSE_SEC)
+    seen_chunks: list[tuple[int, int, str, float]] = []
+    audio, sr = cloner.synthesize_long(
+        prompt,
+        ref,
+        max_chars=25,
+        pause_sec=DEFAULT_PAUSE_SEC,
+        on_chunk=lambda i, total, text, elapsed: seen_chunks.append((i, total, text, elapsed)),
+    )
 
     pause_samples = int(round(DEFAULT_PAUSE_SEC * OUTPUT_SAMPLE_RATE))
     assert sr == OUTPUT_SAMPLE_RATE == 24000
     assert len(backend.texts) == 3
+    assert [(i, total, text) for i, total, text, _ in seen_chunks] == [
+        (1, 3, backend.texts[0]),
+        (2, 3, backend.texts[1]),
+        (3, 3, backend.texts[2]),
+    ]
+    assert all(elapsed >= 0.0 for _, _, _, elapsed in seen_chunks)
     assert pause_samples == 6000
     expected_len = sum(backend.chunk_lengths) + (len(backend.texts) - 1) * pause_samples
     assert audio.shape == (expected_len,)
