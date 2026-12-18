@@ -39,6 +39,17 @@ python compare.py voice_a.wav voice_b.wav --out outputs/ --label-a slt --label-b
 
 Saves a shared-scale 3x2 comparison grid (`waveform`, `Mel-spectrogram`, and `Mel + F0 pitch contour`) and prints a summary table of median F0, F0 range, duration, and voiced %.
 
+## Zero-Shot Voice Cloning (XTTS v2)
+
+```python
+from voice_studio.cloning import XTTSCloner
+
+cloner = XTTSCloner()  # lazy: loads XTTS v2 on the first synthesize() call only
+audio, sr = cloner.synthesize("Hello from Voice Studio!", "path/to/reference.wav")
+```
+
+Requires `pip install -e ".[tts]"`, a clean non-silent reference clip (`5–10 s` recommended, `< 3 s` rejected), and accepting Coqui's non-commercial **CPML 1.0.0** terms inline via `COQUI_TOS_AGREED=1`.
+
 ## Consent & Licensing
 
 - **Voice Consent:** Clone only your own voice, voices with explicit written permission, or open research voices from [CMU ARCTIC](http://festvox.org/cmu_arctic/) (permissive CMU/FestVox license).
