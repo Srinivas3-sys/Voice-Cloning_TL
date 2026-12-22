@@ -92,7 +92,7 @@ python app.py --fake --port 7860
 COQUI_TOS_AGREED=1 python app.py --port 7860
 ```
 
-Includes reference upload/microphone recording, optional denoising (default off), a required consent checkbox blocking generation until ticked, and generated 24 kHz playback.
+Includes reference upload/microphone recording, optional denoising (default off), a required consent checkbox blocking generation until ticked, generated 24 kHz playback, and side-by-side reference vs. generated Mel-spectrograms on shared color/time scales.
 
 ## Consent & Licensing
 
