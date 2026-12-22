@@ -43,6 +43,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Maximum characters per sentence chunk (default: 200).",
     )
     parser.add_argument(
+        "--denoise",
+        action="store_true",
+        help="Apply optional noisereduce cleaning to the reference clip (off by default).",
+    )
+    parser.add_argument(
         "--fake",
         action="store_true",
         help="Use a deterministic CPU sine-wave backend instead of XTTS v2 (for testing).",
@@ -89,6 +94,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.ref,
             language=args.language,
             max_chars=args.max_chars,
+            denoise=args.denoise,
         )
         args.out.parent.mkdir(parents=True, exist_ok=True)
         sf.write(args.out, audio, sr, subtype="PCM_16")
