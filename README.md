@@ -70,6 +70,15 @@ Requires `pip install -e ".[tts]"`, a clean non-silent reference clip (`5–10 s
 2. Read the CPML 1.0.0 terms and type `I agree` when prompted to enable XTTS v2 weights for that session.
 3. Upload a clean 5–10 s mono `.wav`, enter your prompt, synthesize `outputs/clone.wav`, and compare reference vs. generated Mel-spectrograms side by side.
 
+## Samples & Limits
+
+Curated demo clips live in `docs/samples/` (`717.6 KB`, CMU ARCTIC references + XTTS v2 outputs), and measured limits are tagged (`[measured]` / `[documented]` / `[unverified]`) in `docs/NOTES.md`.
+
+```bash
+# Generate 3 test samples + manifest.json on CPU (no model download)
+python scripts/make_samples.py --fake --ref docs/samples/ref_slt.wav --out-dir outputs/samples
+```
+
 ## Consent & Licensing
 
 - **Voice Consent:** Clone only your own voice, voices with explicit written permission, or open research voices from [CMU ARCTIC](http://festvox.org/cmu_arctic/) (permissive CMU/FestVox license).
