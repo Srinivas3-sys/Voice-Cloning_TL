@@ -237,6 +237,8 @@ class XTTSCloner:
         self,
         ref_wav: str | Path,
         language: str,
+        *,
+        denoise: bool = False,
     ) -> tuple[str, AudioClip]:
         lang = _require_non_empty_str(language, "language")
         if self._require_license and os.environ.get(CPML_ENV_VAR) != "1":
@@ -246,6 +248,16 @@ class XTTSCloner:
                 "COQUI_TOS_AGREED to '1' inline before running."
             )
         clip = validate_reference_audio(ref_wav)
+        if denoise:
+            from voice_studio.denoise import clean_reference
+
+            cleaned = clean_reference(clip.samples, clip.sample_rate)
+            clip = AudioClip(
+                samples=cleaned,
+                sample_rate=clip.sample_rate,
+                duration_sec=clip.duration_sec,
+                channels=clip.channels,
+            )
         if self._show_notice and not self._notice_printed:
             print(CPML_NOTICE)
             self._notice_printed = True
@@ -282,6 +294,8 @@ class XTTSCloner:
         text: str,
         ref_wav: str | Path,
         language: str = "en",
+        *,
+        denoise: bool = False,
     ) -> tuple[np.ndarray, int]:
         """Synthesize speech in the reference clip's voice for ``text``.
 
@@ -289,6 +303,7 @@ class XTTSCloner:
             text: Non-empty text prompt to speak.
             ref_wav: Path to a mono-able, non-silent, unclipped reference clip (>= 3 s).
             language: Language code passed to XTTS v2 (for example ``"en"``).
+            denoise: Apply optional ``noisereduce`` cleaning to reference (default ``False``).
 
         Returns:
             Tuple of ``(samples, 24000)`` where ``samples`` is a 1-D ``float32`` array.
@@ -306,7 +321,7 @@ class XTTSCloner:
                 UserWarning,
                 stacklevel=2,
             )
-        lang, clip = self._check_license_and_prepare(ref_wav, language)
+        lang, clip = self._check_license_and_prepare(ref_wav, language, denoise=denoise)
         [audio] = self._synthesize_chunks([prompt], clip, lang)
         return audio, OUTPUT_SAMPLE_RATE
 
@@ -318,6 +333,7 @@ class XTTSCloner:
         *,
         max_chars: int = DEFAULT_MAX_CHARS,
         pause_sec: float = DEFAULT_PAUSE_SEC,
+        denoise: bool = False,
         on_chunk: Callable[[int, int, str, float], None] | None = None,
     ) -> tuple[np.ndarray, int]:
         """Split long text into sentence chunks, synthesize each, and join with pauses.
@@ -328,6 +344,7 @@ class XTTSCloner:
             language: Language code passed to XTTS v2 (for example ``"en"``).
             max_chars: Maximum character length per sentence chunk passed to XTTS.
             pause_sec: Silence duration in seconds inserted between synthesized chunks.
+            denoise: Apply optional ``noisereduce`` cleaning to reference (default ``False``).
             on_chunk: Optional callback invoked after each chunk as
                 ``on_chunk(index_1_based, total_chunks, chunk_text, elapsed_sec)``.
 
@@ -350,7 +367,7 @@ class XTTSCloner:
         chunks = split_sentences(text, max_chars=max_chars)
         if not chunks:
             raise ValueError("text must be a non-empty string.")
-        lang, clip = self._check_license_and_prepare(ref_wav, language)
+        lang, clip = self._check_license_and_prepare(ref_wav, language, denoise=denoise)
         segments = self._synthesize_chunks(chunks, clip, lang, on_chunk=on_chunk)
         if len(segments) == 1 or pause_sec == 0.0:
             return np.concatenate(segments), OUTPUT_SAMPLE_RATE

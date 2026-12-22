@@ -56,6 +56,9 @@ COQUI_TOS_AGREED=1 python clone.py --ref path/to/reference.wav --text "First sen
 
 # Or read text from a file / run a fast CPU smoke test with --fake
 python clone.py --ref path/to/reference.wav --text-file prompt.txt --out outputs/smoke.wav --fake
+
+# Optional stationary noisereduce cleaning (default OFF; compare against raw by ear)
+python clone.py --ref path/to/noisy.wav --text "Clean test." --out outputs/clean.wav --denoise --fake
 ```
 
 Requires `pip install -e ".[tts]"`, a clean non-silent reference clip (`5–10 s` recommended, `< 3 s` rejected), and accepting Coqui's non-commercial **CPML 1.0.0** terms inline via `COQUI_TOS_AGREED=1`.
