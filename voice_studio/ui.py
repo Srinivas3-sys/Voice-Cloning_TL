@@ -6,9 +6,16 @@ import tempfile
 from pathlib import Path
 
 import gradio as gr
+import librosa.display
+import matplotlib.pyplot as plt
+import numpy as np
 import soundfile as sf
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
 
-from voice_studio.cloning import CPML_NOTICE, XTTSCloner
+from voice_studio.audio import load_audio
+from voice_studio.cloning import CPML_NOTICE, OUTPUT_SAMPLE_RATE, XTTSCloner
+from voice_studio.spectrogram import compute_mel_spectrogram
 
 SUPPORTED_LANGUAGES: tuple[str, ...] = ("en", "es", "fr", "de", "hi")
 CONSENT_ERROR_MSG = (
@@ -16,7 +23,112 @@ CONSENT_ERROR_MSG = (
     "or you have explicit written permission to clone it."
 )
 
-__all__ = ["SUPPORTED_LANGUAGES", "build_app", "run_clone"]
+__all__ = [
+    "SUPPORTED_LANGUAGES",
+    "build_app",
+    "build_spectrogram_pair",
+    "close_figures",
+    "run_clone",
+    "run_clone_with_plots",
+]
+
+
+def close_figures(*figs: Figure) -> None:
+    """Clear and close headless Matplotlib figures to avoid retaining memory."""
+    for fig in figs:
+        fig.clear()
+        plt.close(fig)
+
+
+def _render_single_mel_figure(
+    mel_db: np.ndarray,
+    *,
+    sr: int,
+    hop_length: int,
+    vmin: float,
+    vmax: float,
+    max_time: float,
+    title: str,
+) -> Figure:
+    fig = Figure(figsize=(6.2, 3.6), dpi=110, layout="constrained")
+    FigureCanvasAgg(fig)
+    ax = fig.add_subplot(111)
+    img = librosa.display.specshow(
+        mel_db,
+        sr=sr,
+        hop_length=hop_length,
+        x_axis="time",
+        y_axis="mel",
+        fmax=sr / 2.0,
+        vmin=vmin,
+        vmax=vmax,
+        ax=ax,
+    )
+    ax.set_xlim(0.0, max_time)
+    ax.set_title(title)
+    ax.set_xlabel("Time (s)")
+    ax.set_ylabel("Frequency (Hz, Mel)")
+    fig.colorbar(img, ax=ax, format="%+2.0f dB")
+    return fig
+
+
+def build_spectrogram_pair(
+    ref_path: str | Path,
+    gen_path: str | Path,
+    *,
+    sr: int = OUTPUT_SAMPLE_RATE,
+    n_fft: int = 2048,
+    hop_length: int = 512,
+    n_mels: int = 128,
+) -> tuple[Figure, Figure]:
+    """Build reference and generated Mel-spectrogram figures with shared scales.
+
+    Both figures use headless ``Figure`` instances (never registered in ``pyplot``),
+    share the same sample rate, dB color limits (``vmin``/``vmax``), and time span
+    (``0.0`` to ``max(ref_duration, gen_duration)``).
+
+    Args:
+        ref_path: Path to the reference WAV file.
+        gen_path: Path to the generated WAV file.
+        sr: Shared sample rate in Hz (default ``24000``).
+        n_fft: STFT FFT window size.
+        hop_length: STFT hop size in samples.
+        n_mels: Number of Mel frequency bands.
+
+    Returns:
+        Tuple of ``(reference_figure, generated_figure)``.
+    """
+    ref_clip = load_audio(ref_path, target_sr=sr, mono=True)
+    gen_clip = load_audio(gen_path, target_sr=sr, mono=True)
+    ref_mel = compute_mel_spectrogram(
+        ref_clip.samples, sr, n_fft=n_fft, hop_length=hop_length, n_mels=n_mels
+    )
+    gen_mel = compute_mel_spectrogram(
+        gen_clip.samples, sr, n_fft=n_fft, hop_length=hop_length, n_mels=n_mels
+    )
+    vmin = float(min(ref_mel.min(), gen_mel.min()))
+    vmax = float(max(ref_mel.max(), gen_mel.max()))
+    max_time = max(ref_clip.duration_sec, gen_clip.duration_sec)
+
+    ref_fig = _render_single_mel_figure(
+        ref_mel,
+        sr=sr,
+        hop_length=hop_length,
+        vmin=vmin,
+        vmax=vmax,
+        max_time=max_time,
+        title=f"Reference Mel-Spectrogram ({Path(ref_path).name})",
+    )
+    gen_fig = _render_single_mel_figure(
+        gen_mel,
+        sr=sr,
+        hop_length=hop_length,
+        vmin=vmin,
+        vmax=vmax,
+        max_time=max_time,
+        title=f"Generated Mel-Spectrogram ({Path(gen_path).name})",
+    )
+    return ref_fig, gen_fig
 
 
 def run_clone(
@@ -76,6 +188,31 @@ def run_clone(
     return str(out_wav), status
 
 
+def run_clone_with_plots(
+    ref_path: str | Path | None,
+    text: str,
+    language: str = "en",
+    denoise: bool = False,
+    consent: bool = False,
+    cloner: XTTSCloner | None = None,
+    *,
+    output_dir: Path | None = None,
+) -> tuple[str, str, Figure, Figure]:
+    """Run ``run_clone`` and return aligned reference vs. generated Mel-spectrograms."""
+    out_wav, status = run_clone(
+        ref_path,
+        text,
+        language,
+        denoise,
+        consent,
+        cloner,
+        output_dir=output_dir,
+    )
+    assert ref_path is not None
+    ref_fig, gen_fig = build_spectrogram_pair(ref_path, out_wav)
+    return out_wav, status, ref_fig, gen_fig
+
+
 def build_app(cloner: XTTSCloner | None = None) -> gr.Blocks:
     """Build the Gradio 6.x Voice Cloning & Speech Synthesis Studio without loading XTTS.
 
@@ -95,10 +232,10 @@ def build_app(cloner: XTTSCloner | None = None) -> gr.Blocks:
         language: str,
         denoise: bool,
         consent: bool,
-    ) -> tuple[str, str]:
+    ) -> tuple[str, str, Figure, Figure]:
         if holder["cloner"] is None:
             holder["cloner"] = XTTSCloner()
-        return run_clone(ref_path, text, language, denoise, consent, holder["cloner"])
+        return run_clone_with_plots(ref_path, text, language, denoise, consent, holder["cloner"])
 
     with gr.Blocks(title="Voice Cloning & Speech Synthesis Studio") as demo:
         gr.Markdown(
@@ -139,10 +276,13 @@ def build_app(cloner: XTTSCloner | None = None) -> gr.Blocks:
             with gr.Column():
                 out_audio = gr.Audio(label="Generated Speech (24 kHz)", type="filepath")
                 status_box = gr.Textbox(label="Status", interactive=False)
+        with gr.Row():
+            ref_plot = gr.Plot(label="Reference Mel-Spectrogram")
+            gen_plot = gr.Plot(label="Generated Mel-Spectrogram")
 
         gen_btn.click(
             fn=_on_generate,
             inputs=[ref_audio, text_input, language_dd, denoise_cb, consent_cb],
-            outputs=[out_audio, status_box],
+            outputs=[out_audio, status_box, ref_plot, gen_plot],
         )
     return demo
