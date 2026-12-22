@@ -34,7 +34,13 @@ Saves `<stem>_waveform.png`, `<stem>_spectrum.png`, and `<stem>_mel.png` (for ex
 ## Compare Two Voices
 
 ```bash
+# Compare any two WAV files
 python compare.py voice_a.wav voice_b.wav --out outputs/ --label-a slt --label-b bdl
+
+# Fetch individual CMU ARCTIC utterances (no tarballs, 5 MB cap) and use presets
+python scripts/fetch_arctic.py --speakers slt bdl ksp awb --utts a0001 a0002 --out data/arctic
+python compare.py --preset gender --out outputs/   # slt (US female) vs bdl (US male)
+python compare.py --preset accent --out outputs/   # ksp (Indian male) vs awb (Scottish male)
 ```
 
 Saves a shared-scale 3x2 comparison grid (`waveform`, `Mel-spectrogram`, and `Mel + F0 pitch contour`) and prints a summary table of median F0, F0 range, duration, and voiced %.
@@ -75,11 +81,11 @@ Requires `pip install -e ".[tts]"`, a clean non-silent reference clip (`5–10 s
 
 ## Samples & Limits
 
-Curated demo clips live in `docs/samples/` (`717.6 KB`, CMU ARCTIC references + XTTS v2 outputs), and measured limits are tagged (`[measured]` / `[documented]` / `[unverified]`) in `docs/NOTES.md`.
+Curated 5–10 s demo reference clips for `slt`, `bdl`, `ksp`, and `awb` live in `docs/samples/` (`950.2 KB` total), and measured pitch/accent/denoise notes are tagged (`[measured]` / `[documented]` / `[unverified]`) in `docs/NOTES.md`.
 
 ```bash
-# Generate 3 test samples + manifest.json on CPU (no model download)
-python scripts/make_samples.py --fake --ref docs/samples/ref_slt.wav --out-dir outputs/samples
+# Generate 4 speaker outputs, manifest.json, and results.csv (with accent column) on CPU
+python scripts/make_samples.py --fake --out-dir outputs/samples
 ```
 
 ## Interactive Gradio Studio
@@ -93,6 +99,15 @@ COQUI_TOS_AGREED=1 python app.py --port 7860
 ```
 
 Includes reference upload/microphone recording, optional denoising (default off), a required consent checkbox blocking generation until ticked, generated 24 kHz playback, and side-by-side reference vs. generated Mel-spectrograms on shared color/time scales.
+
+## Data and credits
+
+- **CMU ARCTIC speech synthesis databases:** Constructed at the Language Technologies Institute (LTI), Carnegie Mellon University (`Tech Report CMU-LTI-03-177`, <http://festvox.org/cmu_arctic/>). Sentences are selected from out-of-copyright texts from Project Gutenberg (~1,150 utterances per speaker at `16 kHz`).
+- **Speakers used here:** `slt` (US female), `bdl` (US male), `ksp` (Indian male), and `awb` (Scottish male). Additional dataset speakers include `clb`, `rms`, `jmk`, and Indian speakers `aup`, `axb`, `gka`, `slp`.
+- **CMU ARCTIC license** (verbatim from `http://festvox.org/cmu_arctic/cmu_arctic/cmu_us_slt_arctic/COPYING`):
+  > "This voice is free for use for any purpose (commercial or otherwise) subject to the pretty light restrictions detailed below."
+  >
+  > "Carnegie Mellon University, Copyright (c) 2003, All Rights Reserved. Permission to use, copy, modify, and licence this software and its documentation for any purpose, is hereby granted without fee, subject to the following conditions: 1. The code must retain the above copyright notice, this list of conditions and the following disclaimer. 2. Any modifications must be clearly marked as such. 3. Original authors' names are not deleted."
 
 ## Consent & Licensing
 
