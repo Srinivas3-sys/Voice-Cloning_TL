@@ -82,6 +82,18 @@ Curated demo clips live in `docs/samples/` (`717.6 KB`, CMU ARCTIC references + 
 python scripts/make_samples.py --fake --ref docs/samples/ref_slt.wav --out-dir outputs/samples
 ```
 
+## Interactive Gradio Studio
+
+```bash
+# CPU smoke test without XTTS weights
+python app.py --fake --port 7860
+
+# Real XTTS v2 studio (accept CPML 1.0.0 inline)
+COQUI_TOS_AGREED=1 python app.py --port 7860
+```
+
+Includes reference upload/microphone recording, optional denoising (default off), a required consent checkbox blocking generation until ticked, and generated 24 kHz playback.
+
 ## Consent & Licensing
 
 - **Voice Consent:** Clone only your own voice, voices with explicit written permission, or open research voices from [CMU ARCTIC](http://festvox.org/cmu_arctic/) (permissive CMU/FestVox license).
