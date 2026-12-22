@@ -10,7 +10,7 @@ import pytest
 import soundfile as sf
 from voice_studio.compare import compare_voices, plot_voice_comparison
 
-from compare import main
+from compare import main, resolve_preset
 
 
 def _write_wav(path: Path, freq_hz: float | None, *, sr: int = 16000, dur: float = 0.6) -> Path:
@@ -90,3 +90,36 @@ def test_compare_rejects_empty_label_and_non_positive_sr(
     assert "Error:" in capsys.readouterr().err
     assert main([str(wav_a), str(wav_b), "--out", str(out_dir), "--sr", "0"]) == 1
     assert "Error:" in capsys.readouterr().err
+
+
+def test_compare_presets_mapping_and_cli(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify --preset gender/accent map to expected CMU ARCTIC speaker WAV paths."""
+    arctic = tmp_path / "arctic"
+    assert resolve_preset("gender", arctic) == (
+        arctic / "slt" / "arctic_a0001.wav",
+        arctic / "bdl" / "arctic_a0001.wav",
+        "slt",
+        "bdl",
+    )
+    assert resolve_preset("accent", arctic) == (
+        arctic / "ksp" / "arctic_a0001.wav",
+        arctic / "awb" / "arctic_a0001.wav",
+        "ksp",
+        "awb",
+    )
+    with pytest.raises(ValueError, match="Unknown preset"):
+        resolve_preset("invalid", arctic)
+
+    (arctic / "ksp").mkdir(parents=True)
+    (arctic / "awb").mkdir(parents=True)
+    _write_wav(arctic / "ksp" / "arctic_a0001.wav", 125.0)
+    _write_wav(arctic / "awb" / "arctic_a0001.wav", 145.0)
+    out_dir = tmp_path / "preset_out"
+
+    rc = main(["--preset", "accent", "--arctic-dir", str(arctic), "--out", str(out_dir)])
+    assert rc == 0
+    assert (out_dir / "ksp_vs_awb.png").is_file()
+    stdout = capsys.readouterr().out
+    assert "ksp |" in stdout and "awb |" in stdout
