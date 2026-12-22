@@ -1,12 +1,20 @@
 # Curated Demo Samples (`docs/samples/`)
 
-Small mono reference and zero-shot XTTS v2 output samples (`717.6 KB` total, all `<= 10 s`) kept for quick listening comparisons.
+Four clean 5–10 s mono CMU ARCTIC reference clips (`950.2 KB` total, well under the `2 MB` cap) spanning the studio's gender and accent presets (`slt`, `bdl`, `ksp`, `awb`). Each individual `arctic_a0001.wav` was under `5 s`, so two utterances from the same speaker (`arctic_a0001 + arctic_a0002`) were concatenated with a `0.15 s` silence gap via `scripts/make_samples.py`.
 
-| File | Source / Speaker | Duration | Sample Rate | Size | License |
-| --- | --- | --- | --- | --- | --- |
-| `ref_bdl.wav` | CMU ARCTIC `bdl` (`arctic_a0001`) | 3.24 s | 16000 Hz | 103.6 KB | CMU/FestVox |
-| `ref_slt.wav` | CMU ARCTIC `slt` (`arctic_b0427`) | 4.70 s | 16000 Hz | 150.3 KB | CMU/FestVox |
-| `xtts_slt_arctic.wav` | XTTS v2 zero-shot from `ref_slt.wav` (ARCTIC prompt) | 3.71 s | 24000 Hz | 178.3 KB | CPML 1.0.0 (non-commercial) |
-| `xtts_slt_custom.wav` | XTTS v2 zero-shot from `ref_slt.wav` (custom prompt) | 6.30 s | 24000 Hz | 302.7 KB | CPML 1.0.0 (non-commercial) |
+| File | Speaker | Accent | Source Utterances | Concatenated? | Duration | Sample Rate | Size |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ref_slt.wav` | `slt` | US female | `arctic_a0001+arctic_a0002` | Yes (`0.15 s` gap) | 7.26 s | 16000 Hz | 226.9 KB |
+| `ref_bdl.wav` | `bdl` | US male | `arctic_a0001+arctic_a0002` | Yes (`0.15 s` gap) | 6.76 s | 16000 Hz | 211.3 KB |
+| `ref_ksp.wav` | `ksp` | Indian male | `arctic_a0001+arctic_a0002` | Yes (`0.15 s` gap) | 7.23 s | 16000 Hz | 226.0 KB |
+| `ref_awb.wav` | `awb` | Scottish male | `arctic_a0001+arctic_a0002` | Yes (`0.15 s` gap) | 9.15 s | 16000 Hz | 286.0 KB |
 
-- **Consent & Licensing:** Reference recordings come solely from open research speakers ([CMU ARCTIC](http://festvox.org/cmu_arctic/)). Generated clips are produced with XTTS v2 weights under the non-commercial **CPML 1.0.0** license (`https://tts-hub.github.io/cpml`).
+To generate cloned outputs and `results.csv` (with the `accent` column) locally:
+```bash
+python scripts/fetch_arctic.py --speakers slt bdl ksp awb --utts a0001 a0002 --out data/arctic
+python scripts/make_samples.py --fake --out-dir outputs/samples
+# For real XTTS v2 synthesis (accept CPML 1.0.0 inline in your shell):
+COQUI_TOS_AGREED=1 python scripts/make_samples.py --real --out-dir outputs/samples_real
+```
+
+- **Credits:** [CMU ARCTIC](http://festvox.org/cmu_arctic/), Language Technologies Institute, Carnegie Mellon University (Tech Report `CMU-LTI-03-177`); prompts from Project Gutenberg. See `README.md` for the verbatim license quote.
