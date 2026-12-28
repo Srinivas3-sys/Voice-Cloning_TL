@@ -80,7 +80,8 @@ COQUI_TOS_AGREED=1 python app.py --port 7860
 | CMU ARCTIC fetch & F0 audit | **Verified** | `scripts/fetch_arctic.py` fetched 8 WAVs (`931.6 KB`); `compare.py` re-ran exact clips (`2026-12-28`, see `docs/NOTES.md`) |
 | Colab notebook JSON/AST/CPML guard | **Verified** | Offline schema, zero stored outputs, `ast.parse`, and AST `if`-body CPML check (`tests/test_notebook.py`) |
 | RIFF INFO WAV tag round-trip | **Verified** | Verified on installed `libsndfile-1.2.2` (`tests/test_provenance.py`) |
-| Google Colab T4 execution | **Unverified** | Pending manual run — see [`docs/VERIFY_CHECKLIST.md`](docs/VERIFY_CHECKLIST.md) |
+| Google Colab T4 synthesis (Cell 7, 1 run) | **Verified** (`[measured]` / `[derived]`) | `2026-12-28`, `Srinivas3-sys-colab-mvp` execution `[9]`, `ref_slt.wav` (`7.26 s`, 1 ref / 1 listener / 1 text, cached weights `0.00B`): `Chunk 1/1: 5.03 s (144 chars)`, `audio=10.52 s`, `wall=29.38 s`, `RTF=2.79x` incl. GPU load `[measured]`; generation-only RTF ≈ `0.48x` (`5.03 / 10.52`) `[derived]` |
+| Colab T4 package versions, Cell 8 plot & listening note | **Unverified** | Not yet pasted — see [`docs/VERIFY_CHECKLIST.md`](docs/VERIFY_CHECKLIST.md) |
 | Real-GPU browser studio (`app.py`) | **Unverified** | Pending manual run with `COQUI_TOS_AGREED=1` in user shell |
 | Human listening checks (`slt`, `bdl`, `ksp`, `awb`, denoise A/B) | **Unverified** | Pending manual listening notes in [`docs/VERIFY_CHECKLIST.md`](docs/VERIFY_CHECKLIST.md) |
 | My voice vs. friend's voice | **Unverified** | Pending consented recordings & `compare.py` run |
