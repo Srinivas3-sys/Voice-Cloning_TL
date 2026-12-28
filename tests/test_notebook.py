@@ -134,10 +134,11 @@ def test_colab_notebook_cell_order_and_cpml_interactive_guard() -> None:
     assert "google.colab" in sources[4] and "files.upload()" in sources[4]
     assert "compute_mel_spectrogram" in sources[4] and "plot_mel_spectrogram" in sources[4]
 
-    # 6 & 7. Text + Synthesis with synthesize_long, RTF, Audio & download
+    # 6 & 7. Text + Synthesis with synthesize_long, separate load/gen RTF, Audio & download
     assert "split_sentences" in sources[5]
     assert "XTTSCloner" in sources[6] and "synthesize_long" in sources[6]
-    assert "RTF" in sources[6] and "files.download" in sources[6]
+    assert "load=" in sources[6] and "generation RTF=" in sources[6]
+    assert "files.download" in sources[6]
 
     # 8. Side-by-side comparison with shared vmin/vmax
     assert "compute_mel_spectrogram" in sources[7]
