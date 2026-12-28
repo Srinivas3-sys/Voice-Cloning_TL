@@ -64,7 +64,7 @@ Requires `pip install -e ".[tts]"`, a clean non-silent reference clip (`5–10 s
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Srinivas3-sys/Voice-Cloning_TL/blob/Srinivas3-sys/notebooks/colab_voice_cloning.ipynb)
 
-**Status:** Unverified until run on Colab T4.
+**Status:** Single Colab T4 synthesis run recorded (`2026-12-28`, `ref_slt.wav` `7.26 s`, 1 ref / 1 listener / 1 text, cached weights `0.00B`): `Chunk 1/1: 5.03 s (144 chars)`, `audio=10.52 s`, `wall=29.38 s`, `RTF=2.79x` incl. GPU load `[measured]`; generation-only RTF ≈ `0.48x` (`5.03 / 10.52`) `[derived]`. Package versions, Cell 8 Mel plot, and listening note remain **unverified**.
 
 1. Switch Colab to **Runtime -> Change runtime type -> T4 GPU** and run the GPU check + install cells (restart the runtime if Colab prompts).
 2. Read the CPML 1.0.0 terms and type `I agree` when prompted to enable XTTS v2 weights for that session.

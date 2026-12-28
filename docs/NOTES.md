@@ -1,11 +1,14 @@
 # Zero-Shot Voice Cloning Notes & Limits
 
-Every claim below is tagged with its evidence level: **`[measured]`** (observed directly on local hardware), **`[documented]`** (from official library/license/repo docs), or **`[unverified]`** (not yet measured on Colab T4 or by ear with multiple real speakers).
+Every claim below is tagged with its evidence level: **`[measured]`** (observed directly on local or Colab hardware), **`[derived]`** (computed from measured values), **`[documented]`** (from official library/license/repo docs), or **`[unverified]`** (not yet observed or evaluated by ear).
 
 ## Measurements & Environment
 - **Local GPU inference:** Zero-shot XTTS v2 runs on an RTX 3050 6 GB laptop GPU at ~`1.95 GB` peak VRAM and ~`0.44x` real-time factor (faster than real time) `[measured]`.
 - **Local CPU fallback:** Running the same 3 prompts on CPU only is ~`8x` slower than GPU, making CPU impractical for interactive studio use `[measured]`.
-- **Google Colab T4 notebook:** `notebooks/colab_voice_cloning.ipynb` has passed offline JSON/AST validation but end-to-end execution, package installation, and RTF on a Colab T4 remain pending `[unverified]`.
+- **Google Colab T4 single run (`2026-12-28`, branch `Srinivas3-sys-colab-mvp`, execution `[9]`, `ref_slt.wav` `7.26 s`, 1 reference / 1 listener / 1 text):**
+  - Model weights were already cached (`0.00B` download); `Chunk 1/1 finished in 5.03 s (144 chars)`; `Saved outputs/clone.wav | audio=10.52 s | wall=29.38 s | RTF=2.79x` `[measured]`.
+  - Wall time (`29.38 s`) includes lazy model loading into the GPU after `t_start`, so `2.79x` is **not** generation speed alone; generation-only RTF = `5.03 s / 10.52 s` ≈ `0.48x` `[derived]`.
+  - Colab package versions, Cell 8 side-by-side Mel-spectrogram run, and listening note remain pending `[unverified]`.
 - **Reference comparison (`compare.py` on exact clips):**
   - `slt` (`arctic_b0427`, saved as `docs/samples/ref_slt.wav`, `4.70 s`): median F0 = `172.6 Hz`, range `127.1–237.2 Hz`, voiced `91.8%` `[measured]`.
   - `slt` (`data/arctic/slt/arctic_a0001.wav`, `3.35 s`): median F0 = `197.1 Hz`, range `169.6–312.9 Hz`, voiced `81.9%` `[measured]` *(explains why `slt` differs across utterances)*.
