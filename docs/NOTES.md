@@ -6,7 +6,12 @@ Every claim below is tagged with its evidence level: **`[measured]`** (observed 
 - **Local GPU inference:** Zero-shot XTTS v2 runs on an RTX 3050 6 GB laptop GPU at ~`1.95 GB` peak VRAM and ~`0.44x` real-time factor (faster than real time) `[measured]`.
 - **Local CPU fallback:** Running the same 3 prompts on CPU only is ~`8x` slower than GPU, making CPU impractical for interactive studio use `[measured]`.
 - **Google Colab T4 notebook:** `notebooks/colab_voice_cloning.ipynb` has passed offline JSON/AST validation but end-to-end execution, package installation, and RTF on a Colab T4 remain pending `[unverified]`.
-- **Reference comparison (`slt` vs `bdl`):** `compare.py` reports CMU ARCTIC `slt` (female, `4.70 s`) median F0 = `172.6 Hz` (`91.8%` voiced) vs `bdl` (male, `3.24 s`) median F0 = `130.8 Hz` (`54.9%` voiced) `[measured]`.
+- **Reference comparison (`compare.py` on exact clips):**
+  - `slt` (`arctic_b0427`, saved as `docs/samples/ref_slt.wav`, `4.70 s`): median F0 = `172.6 Hz`, range `127.1–237.2 Hz`, voiced `91.8%` `[measured]`.
+  - `slt` (`data/arctic/slt/arctic_a0001.wav`, `3.35 s`): median F0 = `197.1 Hz`, range `169.6–312.9 Hz`, voiced `81.9%` `[measured]` *(explains why `slt` differs across utterances)*.
+  - `bdl` (`data/arctic/bdl/arctic_a0001.wav`, saved as `docs/samples/ref_bdl.wav`, `3.24 s`): median F0 = `130.8 Hz`, range `73.8–182.9 Hz`, voiced `54.9%` `[measured]`.
+  - `ksp` (`data/arctic/ksp/arctic_a0001.wav`, `3.24 s`): median F0 = `123.5 Hz`, range `99.7–160.1 Hz`, voiced `60.8%` `[measured]`.
+  - `awb` (`data/arctic/awb/arctic_a0001.wav`, `4.00 s`): median F0 = `139.0 Hz`, range `65.4–154.7 Hz`, voiced `39.7%` `[measured]`.
 
 ## Reference Audio Rules & Failure Modes
 - **Clip duration:** `5–10 s` mono speech is recommended `[documented]`. A clean `4.70 s` single clip (`ref_slt.wav`) worked cleanly in local zero-shot synthesis, so clips `< 3.0 s` raise a hard error while clips outside `5–10 s` emit a warning `[measured]`.
