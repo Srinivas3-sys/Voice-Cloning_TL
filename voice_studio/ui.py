@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
+import sys
 import tempfile
+import warnings
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import gradio as gr
 import librosa.display
@@ -14,7 +20,13 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
 from voice_studio.audio import load_audio
-from voice_studio.cloning import CPML_NOTICE, OUTPUT_SAMPLE_RATE, XTTSCloner
+from voice_studio.cloning import (
+    CPML_NOTICE,
+    MAX_TEXT_CHARS,
+    OUTPUT_SAMPLE_RATE,
+    XTTSCloner,
+    validate_reference_audio,
+)
 from voice_studio.spectrogram import compute_mel_spectrogram
 
 SUPPORTED_LANGUAGES: tuple[str, ...] = ("en", "es", "fr", "de", "hi")
@@ -22,15 +34,138 @@ CONSENT_ERROR_MSG = (
     "Please tick the consent checkbox confirming this is your own voice "
     "or you have explicit written permission to clone it."
 )
+MAX_AUTO_TRIM_SEC = 15.0
+TRIM_TARGET_SEC = 10.0
 
 __all__ = [
+    "MAX_AUTO_TRIM_SEC",
     "SUPPORTED_LANGUAGES",
+    "TRIM_TARGET_SEC",
+    "ValidationIssue",
     "build_app",
     "build_spectrogram_pair",
     "close_figures",
+    "detect_gpu_available",
+    "prepare_trimmed_reference",
     "run_clone",
     "run_clone_with_plots",
+    "validate_inputs",
 ]
+
+
+@dataclass(frozen=True)
+class ValidationIssue:
+    """Single validation finding returned by :func:`validate_inputs`."""
+
+    level: Literal["error", "warning"]
+    message: str
+
+
+def detect_gpu_available() -> bool:
+    """Return True if a CUDA GPU appears available without importing ``torch`` or ``TTS``."""
+    torch_mod = sys.modules.get("torch")
+    if torch_mod is not None and hasattr(torch_mod, "cuda"):
+        return bool(torch_mod.cuda.is_available())
+    if shutil.which("nvidia-smi") is None:
+        return False
+    try:
+        proc = subprocess.run(
+            ["nvidia-smi", "-L"],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return proc.returncode == 0 and "GPU " in proc.stdout
+
+
+def validate_inputs(
+    ref_path: str | Path | None,
+    text: str,
+    *,
+    consent: bool = True,
+    gpu_available: bool | None = None,
+) -> list[ValidationIssue]:
+    """Validate UI inputs by reusing :func:`validate_reference_audio` and length constants.
+
+    Args:
+        ref_path: Uploaded or recorded reference WAV path.
+        text: User prompt text.
+        consent: Whether the required consent checkbox is ticked.
+        gpu_available: Optional override for GPU availability (probes lazily when ``None``).
+
+    Returns:
+        List of :class:`ValidationIssue` findings (empty when everything is clean).
+    """
+    issues: list[ValidationIssue] = []
+    if not consent:
+        issues.append(ValidationIssue("error", CONSENT_ERROR_MSG))
+
+    if not isinstance(text, str) or not text.strip():
+        issues.append(ValidationIssue("error", "Please enter non-empty text to synthesize."))
+    elif len(text.strip()) > MAX_TEXT_CHARS:
+        issues.append(
+            ValidationIssue(
+                "warning",
+                f"Text is {len(text.strip())} characters (>{MAX_TEXT_CHARS}); "
+                "it will be split automatically into sentence chunks.",
+            )
+        )
+
+    if not ref_path:
+        issues.append(
+            ValidationIssue("error", "Please upload or record a 5-10 s reference WAV clip first.")
+        )
+    else:
+        try:
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                clip = validate_reference_audio(ref_path)
+            for item in caught:
+                issues.append(ValidationIssue("warning", str(item.message)))
+            if clip.duration_sec > MAX_AUTO_TRIM_SEC:
+                issues.append(
+                    ValidationIssue(
+                        "warning",
+                        f"Reference clip is {clip.duration_sec:.2f} s "
+                        f"(>{MAX_AUTO_TRIM_SEC:.0f} s); "
+                        f"trimming to the first {TRIM_TARGET_SEC:.0f} s for cloning.",
+                    )
+                )
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            issues.append(ValidationIssue("error", str(exc)))
+
+    has_gpu = detect_gpu_available() if gpu_available is None else gpu_available
+    if not has_gpu:
+        issues.append(
+            ValidationIssue(
+                "warning",
+                "No CUDA GPU detected; CPU synthesis is roughly 8x slower than GPU. "
+                "Consider using the Google Colab T4 notebook.",
+            )
+        )
+    return issues
+
+
+def prepare_trimmed_reference(
+    ref_path: str | Path,
+    out_dir: Path,
+    *,
+    max_sec: float = MAX_AUTO_TRIM_SEC,
+    trim_to_sec: float = TRIM_TARGET_SEC,
+) -> tuple[Path, bool]:
+    """Trim a reference clip longer than ``max_sec`` down to its first ``trim_to_sec`` seconds."""
+    src = Path(ref_path)
+    clip = load_audio(src, mono=True)
+    if clip.duration_sec <= max_sec:
+        return src, False
+    n_samples = int(round(trim_to_sec * clip.sample_rate))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    trimmed_path = out_dir / "reference_trimmed.wav"
+    sf.write(trimmed_path, clip.samples[:n_samples], clip.sample_rate, subtype="PCM_16")
+    return trimmed_path, True
 
 
 def close_figures(*figs: Figure) -> None:
@@ -158,23 +293,24 @@ def run_clone(
     Raises:
         gr.Error: If consent is unchecked, inputs are missing/invalid, or synthesis fails.
     """
-    if not consent:
-        raise gr.Error(CONSENT_ERROR_MSG)
-    if not ref_path:
-        raise gr.Error("Please upload or record a 5-10 s reference WAV clip first.")
-    if not isinstance(text, str) or not text.strip():
-        raise gr.Error("Please enter non-empty text to synthesize.")
+    issues = validate_inputs(ref_path, text, consent=consent)
+    errors = [issue.message for issue in issues if issue.level == "error"]
+    if errors:
+        raise gr.Error(" ".join(errors))
+    warn_notes = [issue.message for issue in issues if issue.level == "warning"]
 
+    assert ref_path is not None
     active_cloner = cloner if cloner is not None else XTTSCloner()
+    target_dir = output_dir if output_dir is not None else Path(tempfile.mkdtemp())
+    target_dir.mkdir(parents=True, exist_ok=True)
     try:
+        effective_ref, trimmed = prepare_trimmed_reference(ref_path, target_dir)
         audio, sr = active_cloner.synthesize_long(
             text,
-            ref_path,
+            effective_ref,
             language=language,
             denoise=bool(denoise),
         )
-        target_dir = output_dir if output_dir is not None else Path(tempfile.mkdtemp())
-        target_dir.mkdir(parents=True, exist_ok=True)
         out_wav = target_dir / "cloned_output.wav"
         sf.write(out_wav, audio, sr, subtype="PCM_16")
     except (FileNotFoundError, ValueError, RuntimeError, OSError) as exc:
@@ -183,8 +319,11 @@ def run_clone(
     duration_sec = len(audio) / sr if sr > 0 else 0.0
     status = (
         f"Generated {duration_sec:.2f} s at {sr} Hz "
-        f"(language={language}, denoise={'on' if denoise else 'off'})."
+        f"(language={language}, denoise={'on' if denoise else 'off'}"
+        f"{', ref=trimmed to 10 s' if trimmed else ''})."
     )
+    if warn_notes:
+        status = f"{status} Notices: {' | '.join(warn_notes)}"
     return str(out_wav), status
 
 
