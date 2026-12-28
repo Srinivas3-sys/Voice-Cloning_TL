@@ -9,6 +9,7 @@ Every claim below is tagged with its evidence level: **`[measured]`** (observed 
   - Model weights were already cached (`0.00B` download); `Chunk 1/1 finished in 5.03 s (144 chars)`; `Saved outputs/clone.wav | audio=10.52 s | wall=29.38 s | RTF=2.79x` `[measured]`.
   - Wall time (`29.38 s`) includes lazy model loading into the GPU after `t_start`, so `2.79x` is **not** generation speed alone; generation-only RTF = `5.03 s / 10.52 s` ≈ `0.48x` `[derived]`.
   - Colab package versions, Cell 8 side-by-side Mel-spectrogram run, and listening note remain pending `[unverified]`.
+  - The notebook's output format was changed after this run (separate load/generation timing). The new cell has not been run on Colab: unverified.
 - **Reference comparison (`compare.py` on exact clips):**
   - `slt` (`arctic_b0427`, saved as `docs/samples/ref_slt.wav`, `4.70 s`): median F0 = `172.6 Hz`, range `127.1–237.2 Hz`, voiced `91.8%` `[measured]`.
   - `slt` (`data/arctic/slt/arctic_a0001.wav`, `3.35 s`): median F0 = `197.1 Hz`, range `169.6–312.9 Hz`, voiced `81.9%` `[measured]` *(explains why `slt` differs across utterances)*.
