@@ -100,6 +100,12 @@ COQUI_TOS_AGREED=1 python app.py --port 7860
 
 Includes reference upload/microphone recording, friendly input validation (auto-trims `> 15 s` clips to `10 s`, warns on long text or CPU-only mode), optional denoising (default off), a required consent checkbox blocking generation until ticked, generated 24 kHz playback, and side-by-side reference vs. generated Mel-spectrograms on shared color/time scales.
 
+## Provenance & Limitations
+
+Generated WAVs written by `clone.py` and `app.py` include basic RIFF INFO metadata (`title`, `artist`, `software`, `date`, `comment` stating `"AI-generated speech | model: XTTS v2 | <UTC timestamp> | not the real speaker"`). You can also opt in to a short, quiet audible disclosure chime at the start (`--chime` in `clone.py` or the chime checkbox in `app.py`, **off by default**).
+
+**Honest limitation:** WAV metadata tags are easy to strip (for example, by converting or re-encoding the file) and are **not** a security measure. Tags and the optional chime only help honest disclosure; real misuse prevention depends on explicit consent and responsible use.
+
 ## Data and credits
 
 - **CMU ARCTIC speech synthesis databases:** Constructed at the Language Technologies Institute (LTI), Carnegie Mellon University (`Tech Report CMU-LTI-03-177`, <http://festvox.org/cmu_arctic/>). Sentences are selected from out-of-copyright texts from Project Gutenberg (~1,150 utterances per speaker at `16 kHz`).

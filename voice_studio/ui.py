@@ -27,6 +27,7 @@ from voice_studio.cloning import (
     XTTSCloner,
     validate_reference_audio,
 )
+from voice_studio.provenance import add_audible_chime, build_provenance_info, tag_wav
 from voice_studio.spectrogram import compute_mel_spectrogram
 
 SUPPORTED_LANGUAGES: tuple[str, ...] = ("en", "es", "fr", "de", "hi")
@@ -282,6 +283,7 @@ def run_clone(
     consent: bool = False,
     cloner: XTTSCloner | None = None,
     *,
+    chime: bool = False,
     output_dir: Path | None = None,
 ) -> tuple[str, str]:
     """Validate UI inputs, run lazy zero-shot cloning, and save a 24 kHz mono WAV.
@@ -319,8 +321,10 @@ def run_clone(
             language=language,
             denoise=bool(denoise),
         )
+        audio = add_audible_chime(audio, sr, enabled=bool(chime))
         out_wav = target_dir / "cloned_output.wav"
         sf.write(out_wav, audio, sr, subtype="PCM_16")
+        tag_wav(out_wav, build_provenance_info())
     except (FileNotFoundError, ValueError, RuntimeError, OSError) as exc:
         raise gr.Error(str(exc)) from exc
 
@@ -328,6 +332,7 @@ def run_clone(
     status = (
         f"Generated {duration_sec:.2f} s at {sr} Hz "
         f"(language={language}, denoise={'on' if denoise else 'off'}"
+        f"{', chime=on' if chime else ''}"
         f"{', ref=trimmed to 10 s' if trimmed else ''})."
     )
     if warn_notes:
@@ -343,6 +348,7 @@ def run_clone_with_plots(
     consent: bool = False,
     cloner: XTTSCloner | None = None,
     *,
+    chime: bool = False,
     output_dir: Path | None = None,
 ) -> tuple[str, str, Figure, Figure]:
     """Run ``run_clone`` and return aligned reference vs. generated Mel-spectrograms."""
@@ -353,6 +359,7 @@ def run_clone_with_plots(
         denoise,
         consent,
         cloner,
+        chime=chime,
         output_dir=output_dir,
     )
     assert ref_path is not None
@@ -378,11 +385,14 @@ def build_app(cloner: XTTSCloner | None = None) -> gr.Blocks:
         text: str,
         language: str,
         denoise: bool,
+        chime: bool,
         consent: bool,
     ) -> tuple[str, str, Figure, Figure]:
         if holder["cloner"] is None:
             holder["cloner"] = XTTSCloner()
-        return run_clone_with_plots(ref_path, text, language, denoise, consent, holder["cloner"])
+        return run_clone_with_plots(
+            ref_path, text, language, denoise, consent, holder["cloner"], chime=chime
+        )
 
     with gr.Blocks(title="Voice Cloning & Speech Synthesis Studio") as demo:
         gr.Markdown(
@@ -409,6 +419,10 @@ def build_app(cloner: XTTSCloner | None = None) -> gr.Blocks:
                     label="Denoise reference audio (experimental, off by default)",
                     value=False,
                 )
+                chime_cb = gr.Checkbox(
+                    label="Prepend short audible AI chime (off by default)",
+                    value=False,
+                )
                 consent_cb = gr.Checkbox(
                     label=(
                         "I confirm this is my own voice or I have explicit written consent "
@@ -426,7 +440,7 @@ def build_app(cloner: XTTSCloner | None = None) -> gr.Blocks:
 
         gen_btn.click(
             fn=_on_generate,
-            inputs=[ref_audio, text_input, language_dd, denoise_cb, consent_cb],
+            inputs=[ref_audio, text_input, language_dd, denoise_cb, chime_cb, consent_cb],
             outputs=[out_audio, status_box, ref_plot, gen_plot],
         )
     return demo

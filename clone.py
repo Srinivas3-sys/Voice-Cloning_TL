@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 from voice_studio.cloning import CPML_NOTICE, OUTPUT_SAMPLE_RATE, XTTSCloner
+from voice_studio.provenance import add_audible_chime, build_provenance_info, tag_wav
 from voice_studio.text import DEFAULT_MAX_CHARS, split_sentences
 
 
@@ -46,6 +47,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--denoise",
         action="store_true",
         help="Apply optional noisereduce cleaning to the reference clip (off by default).",
+    )
+    parser.add_argument(
+        "--chime",
+        action="store_true",
+        help="Prepend a short quiet audible disclosure chime (off by default).",
     )
     parser.add_argument(
         "--i-have-consent",
@@ -109,8 +115,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_chars=args.max_chars,
             denoise=args.denoise,
         )
+        audio = add_audible_chime(audio, sr, enabled=args.chime)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         sf.write(args.out, audio, sr, subtype="PCM_16")
+        model_label = "XTTS v2 (fake)" if args.fake else "XTTS v2"
+        tag_wav(args.out, build_provenance_info(model=model_label))
     except (FileNotFoundError, ValueError, RuntimeError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
