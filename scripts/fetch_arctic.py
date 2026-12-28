@@ -165,11 +165,14 @@ def fetch_utterances(
                 with opener(url, timeout=timeout) as resp:
                     headers = getattr(resp, "headers", None)
                     content_len = headers.get("Content-Length") if headers is not None else None
-                    if content_len is not None and content_len.isdigit():
-                        if downloaded_bytes + int(content_len) > max_bytes:
-                            raise ValueError(
-                                f"Download cap exceeded ({max_bytes} bytes) before fetching {url}."
-                            )
+                    if (
+                        content_len is not None
+                        and content_len.isdigit()
+                        and downloaded_bytes + int(content_len) > max_bytes
+                    ):
+                        raise ValueError(
+                            f"Download cap exceeded ({max_bytes} bytes) before fetching {url}."
+                        )
 
                     with tempfile.NamedTemporaryFile(
                         dir=dest.parent, suffix=".part", delete=False

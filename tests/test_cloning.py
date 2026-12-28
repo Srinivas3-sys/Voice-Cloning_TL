@@ -156,6 +156,7 @@ def test_cloner_passes_temp_mono_resampled_ref_and_cleans_up(
 
     class _InspectBackend:
         def synthesize(self, *, text: str, ref_wav: Path, language: str) -> tuple[np.ndarray, int]:
+            del text, language
             seen["path"] = ref_wav
             seen["exists_during_call"] = ref_wav.is_file()
             data, got_sr = sf.read(ref_wav, dtype="float32")
@@ -224,6 +225,7 @@ def test_cloner_normalizes_list_tensor_and_stereo_backend_outputs(
             self._payload = payload
 
         def synthesize(self, *, text: str, ref_wav: Path, language: str) -> tuple[object, int]:
+            del text, ref_wav, language
             return self._payload, 24000
 
     list_out, sr_list = XTTSCloner(backend=_MultiTypeBackend([0.25] * n_samples)).synthesize(
