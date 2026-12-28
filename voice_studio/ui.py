@@ -34,10 +34,18 @@ CONSENT_ERROR_MSG = (
     "Please tick the consent checkbox confirming this is your own voice "
     "or you have explicit written permission to clone it."
 )
+CONSENT_NOTICE_MD = (
+    "**Consent & Acceptable Use**\n"
+    "- **Allowed:** Your own voice, a voice with explicit written permission, or open research "
+    "speakers (CMU ARCTIC).\n"
+    "- **Not allowed:** Impersonating anyone without written consent, deceptive/fraudulent audio, "
+    "or commercial use of CPML 1.0.0 XTTS v2 weights."
+)
 MAX_AUTO_TRIM_SEC = 15.0
 TRIM_TARGET_SEC = 10.0
 
 __all__ = [
+    "CONSENT_NOTICE_MD",
     "MAX_AUTO_TRIM_SEC",
     "SUPPORTED_LANGUAGES",
     "TRIM_TARGET_SEC",
@@ -378,10 +386,7 @@ def build_app(cloner: XTTSCloner | None = None) -> gr.Blocks:
 
     with gr.Blocks(title="Voice Cloning & Speech Synthesis Studio") as demo:
         gr.Markdown(
-            "# Voice Cloning & Speech Synthesis Studio\n"
-            f"{CPML_NOTICE}\n\n"
-            "**Consent rule:** Clone only your own voice, voices with explicit written "
-            "permission, or open research voices (CMU ARCTIC)."
+            f"# Voice Cloning & Speech Synthesis Studio\n{CPML_NOTICE}\n\n{CONSENT_NOTICE_MD}"
         )
         with gr.Row():
             with gr.Column():

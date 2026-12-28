@@ -48,6 +48,14 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Apply optional noisereduce cleaning to the reference clip (off by default).",
     )
     parser.add_argument(
+        "--i-have-consent",
+        action="store_true",
+        help=(
+            "Confirm you own the voice or have explicit written consent "
+            "(required for real XTTS v2 mode; not required for --fake)."
+        ),
+    )
+    parser.add_argument(
         "--fake",
         action="store_true",
         help="Use a deterministic CPU sine-wave backend instead of XTTS v2 (for testing).",
@@ -79,6 +87,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     print(CPML_NOTICE)
     try:
+        if not args.fake and not args.i_have_consent:
+            raise ValueError(
+                "Real voice cloning requires --i-have-consent confirming this is your own "
+                "voice, a voice with explicit written permission, or CMU ARCTIC research audio."
+            )
         prompt = _resolve_prompt(args.text, args.text_file)
         if args.fake:
             cloner = XTTSCloner(

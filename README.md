@@ -57,8 +57,8 @@ audio, sr = cloner.synthesize("Hello from Voice Studio!", "path/to/reference.wav
 Or use the CLI (automatically splits long text into sentence chunks joined by short 0.25 s pauses):
 
 ```bash
-# Real XTTS v2 synthesis (accept CPML 1.0.0 inline)
-COQUI_TOS_AGREED=1 python clone.py --ref path/to/reference.wav --text "First sentence. Second sentence." --out outputs/clone.wav
+# Real XTTS v2 synthesis (consent flag + accept CPML 1.0.0 inline)
+COQUI_TOS_AGREED=1 python clone.py --i-have-consent --ref path/to/reference.wav --text "First sentence. Second sentence." --out outputs/clone.wav
 
 # Or read text from a file / run a fast CPU smoke test with --fake
 python clone.py --ref path/to/reference.wav --text-file prompt.txt --out outputs/smoke.wav --fake
