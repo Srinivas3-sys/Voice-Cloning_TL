@@ -164,7 +164,9 @@ def test_clone_cli_errors_exit_cleanly(
         assert rc == 1 and "Error:" in err
 
     monkeypatch.delenv("COQUI_TOS_AGREED", raising=False)
-    rc_lic = clone_cli.main(["--ref", str(ref), "--text", "Hi.", "--out", str(out_wav)])
+    rc_lic = clone_cli.main(
+        ["--ref", str(ref), "--text", "Hi.", "--out", str(out_wav), "--i-have-consent"]
+    )
     assert rc_lic == 1
     assert "CPML" in capsys.readouterr().err
     assert "TTS" not in sys.modules
