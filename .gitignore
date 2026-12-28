@@ -7,8 +7,9 @@
 *.tgz
 *.zip
 
-# Audio files
+# Audio files (allow small curated demo samples under docs/samples/)
 *.wav
+!docs/samples/*.wav
 *.flac
 *.mp3
 *.ogg
